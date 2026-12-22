@@ -1,4 +1,4 @@
-const APP_VERSION='52b65b3f';
+const APP_VERSION='bada5899';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -16,13 +16,13 @@ const CLOUD=!window.claude&&!!window.FIREBASE_CONFIG&&!!IP_DATA.sample;
 let acct={state:'checking'}; // 로그인 상태: checking, out, in, denied, error
 const localData=()=>{try{return JSON.parse(localStorage.getItem('ip-data'))}catch{return null}};
 if(IP_DATA.sample&&!CLOUD){const d=localData();if(d)useData(d)}
-const NAME={used:'사용 중',no:'사용 중 (전화 상태 NO)',ex:'사용 중 (비고 "제외")',block:'서버 또는 사용금지',mine:'내가 사용 처리함',low:'비워 두는 앞번호',free:'비어 있음',rec:'추천'};
-let st={org:null,floor:null,n:'1',mode:'gap',useno:false,what:'both'},manual=null,manualTel=null,marks={},db=null,ready=false,busy=false,recent=[],chosen=null; // recent: 방금 사용 처리한 기록의 id, chosen: 번호판에서 누른 사용 처리 기록의 id
+const NAME={used:'사용 중',no:'사용 중 (전화 상태 NO)',ex:'사용 중 (비고 "제외")',block:'서버 또는 사용금지',low:'비워 두는 앞번호',free:'비어 있음',rec:'추천'};
+let st={org:null,floor:null,n:'1',mode:'gap',useno:false,what:'both'},manual=null,manualTel=null,marks={},db=null,ready=false,busy=false,recent=[],chosen=null; // recent: 방금 사용 처리한 기록의 id, chosen: 번호판에서 누른, 취소할 수 있는 기록의 id
 try{Object.assign(st,JSON.parse(localStorage.getItem('ip-pick')||'{}'))}catch{}
 const net=()=>FLOORS[st.org]?.[st.floor];
 const id=ip=>ip.replaceAll('.','-');
 function kind(nw,i){const b=BANDS[nw];
- const m=marks[id(nw+'.'+i)];if(m)return m.done?'used':'mine';
+ if(marks[id(nw+'.'+i)])return'used';
  if(b.block.has(i))return'block';
  if(b.ex.has(i))return'ex';
  if(b.no.has(i))return st.useno?'free':'no';
@@ -78,32 +78,32 @@ function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용
 let making=false;
 const stamp=(d=new Date())=>{const p=x=>String(x).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
 const pnote=t=>$('pmsg').textContent=t;
-// PDF로 꺼낸 묶음: done(꺼낸 시각)이 같은 IP끼리
+// 지난 PDF 기록: done(꺼낸 시각)이 같은 것끼리. done은 PDF로 꺼냈다는 표시일 뿐이고, 사용 처리한 번호는 꺼내기 전에도 사용 중이다
 function drawDone(){const g=new Map();for(const m of sortRows(Object.values(marks).filter(m=>m.done))){if(!g.has(m.done))g.set(m.done,[]);g.get(m.done).push(m)}
- const n=[...g.values()].reduce((a,r)=>a+r.length,0);$('dbox').hidden=!n;$('dh').textContent=`PDF로 꺼내 사용 중으로 바꾼 기록 ${n}개`;
+ const n=[...g.values()].reduce((a,r)=>a+r.length,0);$('dbox').hidden=!n;$('dh').textContent=`지난 PDF 기록 ${n}개`;
  $('done').replaceChildren(...[...g].sort((a,b)=>a[0]<b[0]?1:-1).map(([t,rows])=>{const l=document.createElement('li'),s=document.createElement('span'),d=document.createElement('div');d.className='row';
   s.textContent=`${t.slice(0,16)}, ${rows.length}개: ${rows.map(label).join(', ')}`;
-  for(const[x,f]of[['PDF 다시 꺼내기',()=>exportPdf(rows,t)],['되돌리기',()=>setDone(rows,null)]]){const b=btn(x,false,f);b.removeAttribute('aria-pressed');b.disabled=making||!ready;d.append(b)}
+  for(const[x,f]of[['PDF 다시 꺼내기',()=>exportPdf(rows,t)],['목록으로 되돌리기',()=>setDone(rows,null)]]){const b=btn(x,false,f);b.removeAttribute('aria-pressed');b.disabled=making||!ready;d.append(b)}
   l.append(s,d);return l}))}
 async function exportPdf(rows,t){making=true;drawUsed();pnote('PDF를 만드는 중입니다.');let ok=false;
  try{ok=await IpPdf.save(await IpPdf.make(rows.map(m=>({...m,tel:fullTel(m.org,m.tel)})),t.slice(0,10),noun(rows)),`사용처리된_IP_${t.slice(0,10)}.pdf`);pnote(ok?'PDF를 내보냈습니다.':'PDF 저장을 취소했습니다. 바뀐 것은 없습니다.')}
  catch(x){pnote((x.shown?x.message:'PDF를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.')+' 바뀐 것은 없습니다.');console.error(x)}
  making=false;drawUsed();return ok}
-// t가 있으면 사용 중으로, 없으면 "내가 사용 처리함"으로 되돌린다
+// t가 있으면 지난 PDF 기록으로 옮기고, 없으면 사용 처리된 목록으로 되돌린다
 async function setDone(rows,t){making=true;drawUsed();let n=0;
  try{for(const m of rows){const ref=db.doc('marks/'+rid(m));if((await ref.get()).exists){const{done,...o}=m;await ref.set(t?{...o,done:t}:o)}n++}
-  pnote(t?`PDF를 내보내고 ${n}개를 사용 중으로 바꿨습니다.`:`${n}개를 "내가 사용 처리함"으로 되돌렸습니다.`)}
- catch{pnote(`${rows.length}개 중 ${n}개만 바꿨습니다. `+(t?'남은 것은 PDF 버튼을 다시 눌러 주세요.':'다시 눌러 주세요.'))}
+  pnote(t?`PDF를 내보냈습니다. ${n}개는 아래 "지난 PDF 기록"으로 옮겼습니다.`:`${n}개를 사용 처리된 목록으로 되돌렸습니다.`)}
+ catch{pnote(`${rows.length}개 중 ${n}개만 옮겼습니다. `+(t?'남은 것은 PDF 버튼을 다시 눌러 주세요.':'다시 눌러 주세요.'))}
  making=false;draw()}
-let asking=[];
-// 꺼낼 IP가 없을 때도 이유를 창으로 알려 준다
-$('pdf').onclick=()=>{asking=ready?usedRows():[];const n=asking.length,old=Object.values(marks).some(m=>m.done);
- $('askt').textContent=n?`${noun(asking)} ${n}개를 사용 중으로 바꿔도 괜찮을까요?`:ready?'PDF로 꺼낼 기록이 없습니다.':'저장된 목록을 아직 불러오지 못했습니다.';
- $('askp').textContent=n?'PDF를 꺼낸 뒤 이 기록들은 "내가 사용 처리함" 대신 "사용 중"으로 표시되고, 위 칸에서 빠집니다. 나중에 되돌릴 수 있습니다.'
-  :!ready?'잠시 뒤 다시 누르거나 새로고침해 주세요.':'소속과 층을 고르고 추천을 받은 뒤 "사용 처리"를 먼저 눌러 주세요.'+(old?' 전에 꺼낸 목록은 아래 "PDF로 꺼내 사용 중으로 바꾼 기록"에서 다시 꺼낼 수 있습니다.':'');
- $('yes').hidden=!n;$('no').textContent=n?'아니요':'확인';$('ask').showModal()};
+// 확인 창. yes가 없으면 알리기만 한다
+let onYes=null;
+function ask(title,text,yes,f){$('askt').textContent=title;$('askp').textContent=text;onYes=f;$('yes').hidden=!yes;$('yes').textContent=yes||'';$('no').textContent=yes?'아니요':'확인';$('ask').showModal()}
 $('no').onclick=()=>$('ask').close();
-$('yes').onclick=async()=>{$('ask').close();const rows=asking,t=stamp();if(await exportPdf(rows,t))await setDone(rows,t)};
+$('yes').onclick=()=>{$('ask').close();onYes()};
+$('pdf').onclick=async()=>{const rows=ready?usedRows():[],t=stamp();if(rows.length){if(await exportPdf(rows,t))await setDone(rows,t);return}
+ // 꺼낼 것이 없을 때도 이유를 창으로 알려 준다
+ if(!ready)ask('저장된 목록을 아직 불러오지 못했습니다.','잠시 뒤 다시 누르거나 새로고침해 주세요.');
+ else ask('PDF로 꺼낼 기록이 없습니다.','소속과 층을 고르고 추천을 받은 뒤 "사용 처리"를 먼저 눌러 주세요.'+(Object.values(marks).some(m=>m.done)?' 전에 꺼낸 목록은 아래 "지난 PDF 기록"에서 다시 꺼낼 수 있습니다.':''))};
 let opened=false; // 올린 데이터가 없으면 설정 칸을 한 번 펼쳐 준다
 function drawAcct(){const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;(s==='in'?$('setin'):$('top')).append($('acct'));if(s==='in'&&!acct.data&&!opened){opened=true;$('setbox').open=true}
  $('who').textContent={checking:'로그인 상태를 확인하는 중입니다.',out:'지금은 가짜 예시 데이터입니다. 로그인하면 함께 쓰는 데이터를 볼 수 있습니다.',in:`${acct.email} 계정으로 로그인했습니다.`,denied:`${acct.email} 계정은 허용되지 않았습니다. 가짜 예시 데이터만 보입니다.`,error:'서버에 연결하지 못했습니다. 인터넷을 확인하고 새로고침해 주세요. 가짜 예시 데이터만 보입니다.'}[s];
@@ -132,11 +132,11 @@ function draw(){
  const seen=new Set(),cells=[];let free=0;
  for(let i=1;i<255;i++){let k=kind(nw,i);if(k==='free')free++;const base=k;if(rec.has(nw+'.'+i))k='rec';seen.add(k);
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
-  c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=base==='mine'?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
+  c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=mk&&!mk.done?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);$('ipbox').hidden=w==='tel';
  $('telbox').hidden=w==='ip';$('th').textContent=`${st.org} 빈 전화번호 ${tels.length}개`;drawTels(w==='ip'?[]:tels,new Set(items.map(x=>x.tel)));
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
- $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
+ $('keys').replaceChildren(...['rec','free','used','no','ex','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
 }
 const count=v=>Math.min(100,Math.max(1,Math.round(+v)||1));
 $('n').oninput=e=>{if(e.target.value)set({n:count(e.target.value)})};$('n').onchange=e=>{e.target.value=st.n};$('n').onfocus=e=>e.target.select();
@@ -148,12 +148,15 @@ $('tels').onscroll=()=>{const t=$('tels'),i=Math.round(t.scrollLeft/t.clientWidt
 new ResizeObserver(()=>goTel(telPage)).observe($('tels'));
 $('back').onclick=()=>{manual=manualTel=null;say('');draw()};
 $('copy').onclick=async()=>{const t=current().map(x=>[x.ip,fullTel(st.org,x.tel)].filter(Boolean).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);say('복사했습니다.')}catch{say('복사가 막혀 있습니다. 번호를 눌러 선택한 뒤 직접 복사해 주세요.')}};
-$('take').onclick=async()=>{const items=current(),d=new Date(),memo=$('memo').value.trim(),org=st.org,floor=String(st.floor);busy=true;chosen=null;recent=[];draw();let done=0,taken=[];
+// 창에 보여 준 번호를 그대로 처리한다. 창이 떠 있는 동안 추천이 바뀌어도 다른 번호로 바뀌지 않는다
+$('take').onclick=()=>{const items=current(),org=st.org,floor=String(st.floor),l=items.map(x=>label({...x,org}));
+ ask(`${noun(items)} ${items.length}개를 사용 중으로 변경할까요?`,[`${org} ${floor}층`,...l.slice(0,5),...(l.length>5?[`외 ${l.length-5}개`]:[])].join('\n'),'네, 변경하기',()=>take(items,org,floor))};
+async function take(items,org,floor){const d=new Date(),memo=$('memo').value.trim();busy=true;chosen=null;recent=[];draw();let done=0,taken=[];
  try{for(const x of items){const m={ip:x.ip,org,floor,memo,date:stamp(d).slice(0,10)};if(x.tel)m.tel=x.tel;
   if(!await createMark(m)){taken.push(label(m));continue}done++;recent.push(rid(m))}
-  $('memo').value='';manual=manualTel=null;say(`${done}개를 사용 처리했습니다. 다음 빈 번호를 추천합니다.`+(taken.length?` 다른 기기에서 이미 처리한 번호: ${taken.join(', ')}`:''))}
- catch{say(`저장하지 못했습니다. ${done}개만 사용 처리됐습니다. 다시 눌러 주세요.`)}
- busy=false;draw()};
+  $('memo').value='';manual=manualTel=null;say(`${done}개를 사용 중으로 바꿨습니다. 다음 빈 번호를 추천합니다.`+(taken.length?` 다른 기기에서 이미 사용 처리한 번호: ${taken.join(', ')}`:''))}
+ catch{say(`저장하지 못했습니다. ${done}개만 사용 중으로 바꿨습니다. 다시 눌러 주세요.`)}
+ busy=false;draw()}
 // 파일을 하나씩 골라도 picked에 모아 두었다가 함께 읽는다
 let picked=[],cfgInfo=null,loading=false;
 const isCfg=f=>/\.json$/i.test(f.name),excels=()=>picked.filter(f=>!isCfg(f));
