@@ -1,4 +1,4 @@
-const APP_VERSION='c338e7dd';
+const APP_VERSION='10c17ebf';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -38,10 +38,11 @@ const fullTel=(org,t)=>t?(TELS[org]?.prefix?TELS[org].prefix+'-':'')+t:'';
 // 그 층이 엑셀에서 쓰는 번호 묶음. 10번 넘게 떨어지면 다른 묶음이고, 한두 개만 외따로 있는 번호는 묶음으로 보지 않는다
 function telGroups(l){const g=[];for(const n of [...l].sort((a,b)=>a-b)){const c=g[g.length-1];if(c&&n-c[c.length-1]<=10)c.push(n);else g.push([n])}
  const big=g.filter(c=>c.length>2);return(big.length?big:g).flat()}
-// 빈 전화번호를 그 층 번호의 사이와 바로 뒤(10번 안)부터 작은 순서로, 그다음은 가까운 순서로. 그 층의 가장 작은 번호보다 앞은 추천하지 않는다
+// 빈 전화번호를 그 층 번호의 사이와 바로 앞뒤(10번 안)부터 작은 순서로, 그다음은 가까운 순서로. 그 층의 가장 작은 번호보다 앞은 추천하지 않는다
 function freeTels(){const t=TELS[st.org],nw=net();if(!t||!nw)return[];const used=new Set(t.used),s=telGroups(BANDS[nw].tel),first=s.length?s[0]:t.lo,near=new Set(s);
  for(const m of Object.values(marks))if(m.tel){used.add(+m.tel);if(s.length&&+m.tel>first&&m.org===st.org&&FLOORS[m.org]?.[m.floor]===nw)near.add(+m.tel)}
- const o=[];let prev=first;for(let n=first;n<=t.hi;n++){if(near.has(n))prev=n;if(!used.has(n))o.push([n,n-prev])}
+ const l=[...near].sort((a,b)=>a-b),o=[];let i=0;
+ for(let n=first;n<=t.hi;n++){while(i<l.length&&l[i]<n)i++;if(!used.has(n))o.push([n,Math.min(i?n-l[i-1]:n-first,i<l.length?l[i]-n:1e6)])}
  return o.sort((a,b)=>Math.max(a[1],10)-Math.max(b[1],10)||a[0]-b[0]).map(x=>x[0])}
 // 지금 추천하는 짝 목록 [{ip,tel}]
 function current(tels=freeTels()){const nw=net();if(!nw)return[];const w=what();if(manual&&kind(nw,manual)!=='free')manual=null;if(manualTel&&!tels.includes(manualTel))manualTel=null;
