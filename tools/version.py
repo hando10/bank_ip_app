@@ -11,7 +11,7 @@ def stamp(text, v):
     return re.sub(r"^const APP_VERSION='\w+'", f"const APP_VERSION='{v}'", text)
 
 
-names = ["index.html", "style.css", "data.js", "xlsx-read.js", "pdf.js", "app.js"]
+names = ["index.html", "style.css", "data.js", "xlsx-read.js", "pdf.js", "firebase-config.js", "cloud.js", "app.js"]
 body = "".join(stamp((root / n).read_text("utf-8"), "0") for n in names)
 v = hashlib.sha256(body.encode()).hexdigest()[:8]
 for f in (html, app):

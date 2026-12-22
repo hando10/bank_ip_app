@@ -1,4 +1,4 @@
-const APP_VERSION='95a51028';
+const APP_VERSION='611a1aa7';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -11,7 +11,10 @@ let DATA,BANDS,FLOORS;
 function useData(d){DATA=d;FLOORS=d.groups;BANDS={};
  for(const n of new Set(Object.values(FLOORS).flatMap(f=>Object.values(f)))){const b=BANDS[n]={};for(const k of['used','no','ex','block'])b[k]=nums(d.bands[n]?.[k]||'');b.first=b.used.size?Math.min(...b.used):1;b.last=b.used.size?Math.max(...b.used):0}}
 useData(window.IP_DATA);
-try{const d=IP_DATA.sample&&JSON.parse(localStorage.getItem('ip-data'));if(d)useData(d)}catch{}
+const CLOUD=!window.claude&&!!window.FIREBASE_CONFIG&&!!IP_DATA.sample;
+let acct={state:'checking'}; // 로그인 상태: checking, out, in, denied, error
+const localData=()=>{try{return JSON.parse(localStorage.getItem('ip-data'))}catch{return null}};
+if(IP_DATA.sample&&!CLOUD){const d=localData();if(d)useData(d)}
 const NAME={used:'사용 중',no:'사용 중 (전화 상태 NO)',ex:'사용 중 (비고 "제외")',block:'서버 또는 사용금지',mine:'내가 사용 처리함',low:'비워 두는 앞번호',free:'비어 있음',rec:'추천'};
 let st={org:null,floor:null,n:'1',mode:'gap',useno:false},manual=null,marks={},db=null,ready=false,busy=false,recent=[],chosen=null; // recent: 방금 사용 처리한 IP, chosen: 번호판에서 누른 사용 처리 IP
 try{Object.assign(st,JSON.parse(localStorage.getItem('ip-pick')||'{}'))}catch{}
@@ -75,13 +78,17 @@ $('pdf').onclick=()=>{asking=ready?usedRows():[];const n=asking.length,old=Objec
  $('yes').hidden=!n;$('no').textContent=n?'아니요':'확인';$('ask').showModal()};
 $('no').onclick=()=>$('ask').close();
 $('yes').onclick=async()=>{$('ask').close();const rows=asking,t=stamp();if(await exportPdf(rows,t))await setDone(rows,t)};
+function drawAcct(){const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;
+ $('who').textContent={checking:'로그인 상태를 확인하는 중입니다.',out:'지금은 가짜 예시 데이터입니다. 로그인하면 함께 쓰는 데이터를 볼 수 있습니다.',in:`${acct.email} 계정으로 로그인했습니다.`,denied:`${acct.email} 계정은 허용되지 않았습니다. 가짜 예시 데이터만 보입니다.`,error:'서버에 연결하지 못했습니다. 인터넷을 확인하고 새로고침해 주세요. 가짜 예시 데이터만 보입니다.'}[s];
+ $('login').hidden=s!=='out';$('logout').hidden=!inn;if(s!=='out')$('amsg').textContent='';
+ $('where').textContent='파일은 이 브라우저에서 읽고, 뽑아낸 IP 번호만 함께 쓰는 저장소에 올립니다.';$('push').hidden=!DATA.sample||!localData()}
 function draw(){
  drawUsed();
  if(document.activeElement!==$('n'))$('n').value=st.n;$('minus').disabled=+st.n<=1;$('plus').disabled=+st.n>=100;
  $('orgs').replaceChildren(...Object.keys(FLOORS).map(o=>btn(o,o===st.org,()=>set({org:o,floor:null}))));
  $('floors').replaceChildren(...Object.keys(FLOORS[st.org]||{}).map(f=>btn(f+'층',f===String(st.floor),()=>set({floor:f}))));
  $('need').hidden=!!st.floor;$('need').textContent=st.org?'층을 고르면 빈 IP를 추천합니다.':'소속을 먼저 골라 주세요.';
- $('load').hidden=!IP_DATA.sample;$('src').textContent=DATA.sample?'지금은 가짜 예시 데이터입니다.':'불러온 데이터를 쓰고 있습니다.';$('reset').hidden=!!DATA.sample;$('note').textContent=DATA.note||'';
+ $('load').hidden=!IP_DATA.sample||CLOUD&&acct.state!=='in';$('src').textContent=DATA.sample?'지금은 가짜 예시 데이터입니다.':CLOUD?'함께 쓰는 데이터를 보고 있습니다.':'불러온 데이터를 쓰고 있습니다.';$('reset').hidden=!!DATA.sample||CLOUD;if(CLOUD)drawAcct();$('note').textContent=DATA.note||'';
  const nw=net();$('out').hidden=!nw;if(!nw)return;
  const b=BANDS[nw],ips=current(),rec=new Set(ips);
  const same=Object.keys(FLOORS[st.org]).filter(f=>FLOORS[st.org][f]===nw),share=same.length>1?` (${same.map(f=>f+'층').join(', ')}이 함께 쓰는 대역)`:'';
@@ -109,8 +116,9 @@ $('undo').onclick=()=>release(undoable());
 $('back').onclick=()=>{manual=null;say('');draw()};
 $('copy').onclick=async()=>{const t=current().join('\n');try{await navigator.clipboard.writeText(t);say('복사했습니다.')}catch{say('복사가 막혀 있습니다. IP를 눌러 선택한 뒤 직접 복사해 주세요.')}};
 $('take').onclick=async()=>{const ips=current(),d=new Date(),p=x=>String(x).padStart(2,'0'),memo=$('memo').value.trim(),org=st.org,floor=st.floor;busy=true;chosen=null;recent=[];draw();let done=0,taken=[];
- try{for(const ip of ips){const ref=db.doc('marks/'+id(ip));if((await ref.get()).exists){taken.push(ip);continue}
-  await ref.set({ip,org,floor:String(floor),memo,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`});done++;recent.push(ip)}
+ try{for(const ip of ips){const ref=db.doc('marks/'+id(ip)),m={ip,org,floor:String(floor),memo,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+  if(ref.create?!await ref.create(m):(await ref.get()).exists){taken.push(ip);continue}
+  if(!ref.create)await ref.set(m);done++;recent.push(ip)}
   $('memo').value='';manual=null;say(`${done}개를 사용 처리했습니다. 다음 빈 IP를 추천합니다.`+(taken.length?` 이미 처리된 IP: ${taken.join(', ')}`:''))}
  catch{say(`저장하지 못했습니다. ${done}개만 사용 처리됐습니다. 다시 눌러 주세요.`)}
  busy=false;draw()};
@@ -131,7 +139,8 @@ function drawFiles(){const x=excels(),c=picked.find(isCfg),need=cfgInfo?.need||0
  $('apply').disabled=loading||!c||!x.length||left>0;$('apply').textContent=x.length?`엑셀 ${x.length}개로 적용`:'적용';
  $('hint').hidden=!(c&&x.length&&!need)}
 async function apply(){if(loading)return;loading=true;drawFiles();$('lmsg').textContent='읽는 중입니다.';
- try{const d=await IpExcel.load(picked);useData(d);let kept=true;try{localStorage.setItem('ip-data',JSON.stringify(d))}catch{kept=false}
+ try{const d=await IpExcel.load(picked);let kept=true;if(CLOUD)await IpCloud.saveData(d);else try{localStorage.setItem('ip-data',JSON.stringify(d))}catch{kept=false}
+  useData(d);if(CLOUD)attach(IpCloud.store);
   set({org:null,floor:null});$('lmsg').textContent=`불러왔습니다. 엑셀 ${excels().length}개에서 사용 중인 IP ${Object.values(BANDS).reduce((a,b)=>a+b.used.size,0)}개를 찾았습니다.`+(kept?'':' 저장 공간을 쓸 수 없어 새로고침하면 사라집니다.')}
  catch(x){$('lmsg').textContent=x.message}
  loading=false;drawFiles()}
@@ -145,9 +154,28 @@ hot?.ready?hot.ready(start):start(hot?.data);
 // claude.ai 밖에서 파일로 열었을 때는 이 브라우저에만 저장한다
 function localStore(){const K='ip-marks';let cb;const all=()=>JSON.parse(localStorage.getItem(K)||'{}'),put=o=>{localStorage.setItem(K,JSON.stringify(o));fire()},fire=()=>cb?.({docs:Object.entries(all()).map(([id,d])=>({id,data:()=>d}))});
  return{doc:p=>{const k=p.split('/')[1];return{get:async()=>({exists:k in all()}),set:async d=>put({...all(),[k]:d}),delete:async()=>{const o=all();delete o[k];put(o)}}},collection:()=>({onSnapshot:f=>{cb=f;fire()}})}}
-(async()=>{const off=()=>{if(!ready)say('저장 기능을 쓸 수 없어 추천만 됩니다. 이미 사용 처리한 IP가 빠지지 않을 수 있습니다.')};
- const t=setTimeout(off,10000);
- try{db=window.claude?await window.claude.use?.('db'):localStore();if(!db){clearTimeout(t);return off()}
-  db.collection('marks').onSnapshot(q=>{if(!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{clearTimeout(t);ready=false;off();draw()})
- }catch{clearTimeout(t);off()}})();
+const off=()=>{if(!ready)say('저장 기능을 쓸 수 없어 추천만 됩니다. 이미 사용 처리한 IP가 빠지지 않을 수 있습니다.')};
+let attached=null,detach=null;
+// 사용 처리 기록을 읽을 저장소를 바꾼다
+function attach(store){if(store===attached)return;detach?.();attached=db=store;ready=false;marks={};recent=[];chosen=null;
+ const t=setTimeout(off,10000);let live=true;
+ const un=store.collection('marks').onSnapshot(q=>{if(!live||!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{if(!live)return;clearTimeout(t);ready=false;off();draw()});
+ detach=()=>{live=false;clearTimeout(t);un?.()}}
+if(CLOUD){const here=localStore();attach(here);
+ // 로그인하지 않았거나 허용되지 않은 계정이면 예시 데이터와 이 기기의 기록만 쓴다
+ const tell=x=>{const d=x.state==='in'&&x.data?x.data:IP_DATA,had=DATA;acct=x;useData(d);attach(d===IP_DATA?here:IpCloud.store);
+  if(!net()||had.sample!==d.sample)Object.assign(st,{org:null,floor:null});manual=null;draw()};
+ IpCloud.start(FIREBASE_CONFIG,tell).catch(()=>tell({state:'error'}));
+ const run=async(b,f)=>{b.disabled=true;$('amsg').textContent='로그인하는 중입니다.';$('amsg').textContent=await f();b.disabled=false};
+ $('google').onclick=e=>run(e.target,IpCloud.google);
+ $('plogin').onsubmit=async e=>{e.preventDefault();await run($('pgo'),()=>IpCloud.password($('email').value.trim(),$('pw').value));$('pw').value=''};
+ $('logout').onclick=()=>IpCloud.logout();
+ $('push').onclick=async e=>{e.target.disabled=true;$('lmsg').textContent='올리는 중입니다.';let n=0;
+  try{const d=localData();await IpCloud.saveData(d);const nets=new Set(Object.keys(d.bands));
+   for(const m of Object.values(JSON.parse(localStorage.getItem('ip-marks')||'{}')))if(nets.has(m.ip.slice(0,m.ip.lastIndexOf('.')))&&await IpCloud.store.doc('marks/'+id(m.ip)).create(m))n++;
+   $('lmsg').textContent=`이 기기의 데이터와 사용 처리 기록 ${n}개를 올렸습니다.`}
+  catch(x){$('lmsg').textContent=x.message}
+  e.target.disabled=false;draw()}}
+else(async()=>{const t=setTimeout(off,10000);
+ try{const s=window.claude?await window.claude.use?.('db'):localStore();clearTimeout(t);s?attach(s):off()}catch{clearTimeout(t);off()}})();
 }
