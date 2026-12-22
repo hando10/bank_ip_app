@@ -1,0 +1,87 @@
+{
+const $=i=>document.getElementById(i);
+const nums=s=>new Set(s.split(' ').filter(Boolean).flatMap(p=>{const[a,b=a]=p.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>a+i)}));
+// DATA 형식은 data.js 참고. 번호 묶음은 "31-40 45" 같은 문자열이다
+let DATA,BANDS,FLOORS;
+function useData(d){DATA=d;FLOORS=d.groups;BANDS={};
+ for(const n of new Set(Object.values(FLOORS).flatMap(f=>Object.values(f)))){const b=BANDS[n]={};for(const k of['used','no','ex','block'])b[k]=nums(d.bands[n]?.[k]||'');b.first=b.used.size?Math.min(...b.used):1;b.last=b.used.size?Math.max(...b.used):0}}
+useData(window.IP_DATA);
+try{const d=IP_DATA.sample&&JSON.parse(localStorage.getItem('ip-data'));if(d)useData(d)}catch{}
+const NAME={used:'사용 중',no:'사용 중 (전화 상태 NO)',ex:'사용 중 (비고 "제외")',block:'서버 또는 사용금지',mine:'내가 사용 처리함',low:'비워 두는 앞번호',free:'비어 있음',rec:'추천'};
+let st={org:null,floor:null,n:'1',mode:'gap',useno:false},manual=null,marks={},db=null,ready=false,busy=false;
+try{Object.assign(st,JSON.parse(localStorage.getItem('ip-pick')||'{}'))}catch{}
+const net=()=>FLOORS[st.org]?.[st.floor];
+const id=ip=>ip.replaceAll('.','-');
+function kind(nw,i){const b=BANDS[nw];
+ if(marks[id(nw+'.'+i)])return'mine';
+ if(b.block.has(i))return'block';
+ if(b.ex.has(i))return'ex';
+ if(b.no.has(i))return st.useno?'free':'no';
+ if(b.used.has(i))return'used';
+ return i<b.first?'low':'free'}
+function recommend(nw){const o=[],b=BANDS[nw];
+ const last=Math.max(b.last,...Object.values(marks).filter(m=>m.ip.startsWith(nw+'.')).map(m=>+m.ip.split('.')[3]));
+ for(let i=st.mode==='end'?last+1:b.first;i<255&&o.length<+st.n;i++)if(kind(nw,i)==='free')o.push(i);
+ return o}
+function current(){const nw=net();if(!nw)return[];if(manual&&kind(nw,manual)!=='free')manual=null;return(manual?[manual]:recommend(nw)).map(i=>nw+'.'+i)}
+const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on);b.onclick=f;return b};
+const say=t=>$('msg').textContent=t;
+function save(){try{localStorage.setItem('ip-pick',JSON.stringify(st))}catch{}}
+function set(o){Object.assign(st,o);manual=null;save();say('');draw()}
+function draw(){
+ if(document.activeElement!==$('n'))$('n').value=st.n;$('minus').disabled=+st.n<=1;$('plus').disabled=+st.n>=100;
+ $('orgs').replaceChildren(...Object.keys(FLOORS).map(o=>btn(o,o===st.org,()=>set({org:o,floor:null}))));
+ $('floors').replaceChildren(...Object.keys(FLOORS[st.org]||{}).map(f=>btn(f+'층',f===String(st.floor),()=>set({floor:f}))));
+ $('need').hidden=!!st.floor;$('need').textContent=st.org?'층을 고르면 빈 IP를 추천합니다.':'소속을 먼저 골라 주세요.';
+ $('load').hidden=!IP_DATA.sample;$('src').textContent=DATA.sample?'지금은 가짜 예시 데이터입니다.':'불러온 데이터를 쓰고 있습니다.';$('reset').hidden=!!DATA.sample;$('note').textContent=DATA.note||'';
+ const nw=net();$('out').hidden=!nw;if(!nw)return;
+ const b=BANDS[nw],ips=current(),rec=new Set(ips);
+ const same=Object.keys(FLOORS[st.org]).filter(f=>FLOORS[st.org][f]===nw),share=same.length>1?` (${same.map(f=>f+'층').join(', ')}이 함께 쓰는 대역)`:'';
+ $('cap').textContent=`${st.org} ${st.floor}층 ${manual?'직접 고른 IP':'추천 IP '+ips.length+'개'}${share}`;
+ const e=$('ip');e.className=!ips.length?'none':ips.length>1?'many':'';
+ e.replaceChildren(...(ips.length?ips:['조건에 맞는 빈 IP가 없습니다. 추천 순서를 바꿔 보세요.']).map(t=>{const d=document.createElement('div');d.textContent=t;return d}));
+ $('copy').disabled=!ips.length;$('take').disabled=!ips.length||!ready||busy;$('back').hidden=!manual;
+ if(!manual&&ips.length&&ips.length<+st.n)say(`${st.n}개를 요청했지만 빈 IP가 ${ips.length}개뿐입니다.`);
+ $('mode').value=st.mode;$('useno').checked=st.useno;
+ $('lno').hidden=!b.no.size;$('lno').lastChild.textContent=`상태가 NO인 전화 IP ${b.no.size}개도 추천`;
+ const seen=new Set(),cells=[];let free=0;
+ for(let i=1;i<255;i++){let k=kind(nw,i);if(k==='free')free++;const base=k;if(rec.has(nw+'.'+i))k='rec';seen.add(k);
+  const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
+  c.onclick=()=>{if(base==='free'){manual=i;say('')}else say(`${nw}.${i}: ${NAME[base]}`+(marks[id(nw+'.'+i)]?.memo?`, ${marks[id(nw+'.'+i)].memo}`:''));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
+ $('map').replaceChildren(...cells);
+ $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
+ $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
+ const mine=Object.values(marks).filter(m=>m.ip.startsWith(nw+'.')).sort((a,b)=>a.ip.split('.')[3]-b.ip.split('.')[3]);
+ $('none').hidden=!!mine.length;
+ $('mine').replaceChildren(...mine.map(m=>{const l=document.createElement('li'),s=document.createElement('span');s.textContent=[m.ip,m.org+' '+m.floor+'층',m.date,m.memo].filter(Boolean).join('  ·  ');
+  l.append(s,btn('사용 취소',false,async()=>{try{await db.doc('marks/'+id(m.ip)).delete();say(m.ip+' 사용 처리를 취소했습니다.')}catch{say('취소하지 못했습니다. 다시 눌러 주세요.')}}));l.lastChild.removeAttribute('aria-pressed');return l}));
+}
+const count=v=>Math.min(100,Math.max(1,Math.round(+v)||1));
+$('n').oninput=e=>{if(e.target.value)set({n:count(e.target.value)})};$('n').onchange=e=>{e.target.value=st.n};$('n').onfocus=e=>e.target.select();
+$('minus').onclick=()=>set({n:count(+st.n-1)});$('plus').onclick=()=>set({n:count(+st.n+1)});$('mode').onchange=e=>set({mode:e.target.value});
+$('useno').onchange=e=>set({useno:e.target.checked});
+$('back').onclick=()=>{manual=null;say('');draw()};
+$('copy').onclick=async()=>{const t=current().join('\n');try{await navigator.clipboard.writeText(t);say('복사했습니다.')}catch{say('복사가 막혀 있습니다. IP를 눌러 선택한 뒤 직접 복사해 주세요.')}};
+$('take').onclick=async()=>{const ips=current(),d=new Date(),p=x=>String(x).padStart(2,'0'),memo=$('memo').value.trim(),org=st.org,floor=st.floor;busy=true;draw();let done=0,taken=[];
+ try{for(const ip of ips){const ref=db.doc('marks/'+id(ip));if((await ref.get()).exists){taken.push(ip);continue}
+  await ref.set({ip,org,floor:String(floor),memo,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`});done++}
+  $('memo').value='';manual=null;say(`${done}개를 사용 처리했습니다. 다음 빈 IP를 추천합니다.`+(taken.length?` 이미 처리된 IP: ${taken.join(', ')}`:''))}
+ catch{say(`저장하지 못했습니다. ${done}개만 사용 처리됐습니다. 다시 눌러 주세요.`)}
+ busy=false;draw()};
+$('files').onchange=async e=>{const fs=[...e.target.files];e.target.value='';$('lmsg').textContent='읽는 중입니다.';
+ try{const d=await IpExcel.load(fs);useData(d);let kept=true;try{localStorage.setItem('ip-data',JSON.stringify(d))}catch{kept=false}
+  set({org:null,floor:null});$('lmsg').textContent=`불러왔습니다. 사용 중인 IP ${Object.values(BANDS).reduce((a,b)=>a+b.used.size,0)}개를 찾았습니다.`+(kept?'':' 저장 공간을 쓸 수 없어 새로고침하면 사라집니다.')}
+ catch(x){$('lmsg').textContent=x.message}};
+$('reset').onclick=()=>{try{localStorage.removeItem('ip-data')}catch{}useData(IP_DATA);$('lmsg').textContent='';set({org:null,floor:null})};
+function start(s){if(s?.st){Object.assign(st,s.st);manual=s.manual;$('memo').value=s.memo||''}draw()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,manual,memo:$('memo').value}));
+hot?.ready?hot.ready(start):start(hot?.data);
+// claude.ai 밖에서 파일로 열었을 때는 이 브라우저에만 저장한다
+function localStore(){const K='ip-marks';let cb;const all=()=>JSON.parse(localStorage.getItem(K)||'{}'),put=o=>{localStorage.setItem(K,JSON.stringify(o));fire()},fire=()=>cb?.({docs:Object.entries(all()).map(([id,d])=>({id,data:()=>d}))});
+ return{doc:p=>{const k=p.split('/')[1];return{get:async()=>({exists:k in all()}),set:async d=>put({...all(),[k]:d}),delete:async()=>{const o=all();delete o[k];put(o)}}},collection:()=>({onSnapshot:f=>{cb=f;fire()}})}}
+(async()=>{const off=()=>{if(!ready)say('저장 기능을 쓸 수 없어 추천만 됩니다. 이미 사용 처리한 IP가 빠지지 않을 수 있습니다.')};
+ const t=setTimeout(off,10000);
+ try{db=window.claude?await window.claude.use?.('db'):localStore();if(!db){clearTimeout(t);return off()}
+  db.collection('marks').onSnapshot(q=>{if(!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{clearTimeout(t);ready=false;off();draw()})
+ }catch{clearTimeout(t);off()}})();
+}

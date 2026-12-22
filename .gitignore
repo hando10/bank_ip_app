@@ -1,0 +1,6 @@
+# 실제 데이터는 올리지 않는다
+config.json
+*.xlsx
+*.xls
+*.csv
+!examples/*.example.xlsx
