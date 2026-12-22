@@ -27,7 +27,7 @@ button{cursor:pointer;font-weight:600}button[aria-pressed=true]{background:var(-
 .done{margin-top:28px}.done h2{margin-bottom:8px}#pdf{width:100%;margin-top:14px;min-height:50px;border-color:var(--ink)}#pmsg:not(:empty){margin-top:10px;font-weight:600}
 #mine li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}#mine li:last-child{border-bottom:1px solid var(--line)}#mine b{display:block;font-variant-numeric:tabular-nums}#mine b span{display:inline-block;margin-right:14px}#mine small{font-size:14px;color:var(--mute)}
 .more{margin-top:28px;border-bottom:1px solid var(--line)}details>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:48px}.more>details{border-top:1px solid var(--line)}.more>details>:not(summary){padding-bottom:18px}
-#telbox{margin-bottom:24px}#tels{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}#tels button{padding:0}
+#telbox{margin-bottom:24px}#telbox p{margin-bottom:10px}#tels{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}#tels button{padding:0}
 #map{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:3px}#map button{padding:0;min-height:38px;border-radius:6px;font-size:14px}
 #map .used,.k.used{background:var(--used);border-color:var(--used);color:#fff}#map .no,.k.no{background:var(--off);border-color:var(--off);color:#fff}
 #map .block,.k.block{border:1px dashed var(--mute);color:var(--mute);text-decoration:line-through}#map .low,.k.low{border-color:transparent;color:var(--mute);font-weight:400}

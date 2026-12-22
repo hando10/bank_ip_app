@@ -1,4 +1,4 @@
-const APP_VERSION='10c17ebf';
+const APP_VERSION='91149b9b';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -132,8 +132,9 @@ function draw(){
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
   c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=base==='mine'?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);$('ipbox').hidden=w==='tel';
- $('telbox').hidden=w==='ip';$('th').textContent=`이 층 번호와 가까운 빈 전화번호 ${Math.min(tels.length,40)}개`;const rt=new Set(items.map(x=>x.tel));
- $('tels').replaceChildren(...(w==='ip'?[]:tels.slice(0,40)).map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
+ $('telbox').hidden=w==='ip';// 가까운 번호를 고른 뒤 찾기 쉽게 작은 번호부터 늘어놓는다
+ const list=w==='ip'?[]:tels.slice(0,Math.max(40,items.length)).sort((a,b)=>a-b);$('th').textContent=`이 층과 가까운 빈 전화번호 ${list.length}개`;const rt=new Set(items.map(x=>x.tel));
+ $('tels').replaceChildren(...list.map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
 }
