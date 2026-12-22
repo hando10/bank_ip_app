@@ -1,4 +1,4 @@
-const APP_VERSION='91149b9b';
+const APP_VERSION='df06941f';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -9,7 +9,7 @@ const nums=s=>new Set(s.split(' ').filter(Boolean).flatMap(p=>{const[a,b=a]=p.sp
 // DATA 형식은 data.js 참고. 번호 묶음은 "31-40 45" 같은 문자열이다
 let DATA,BANDS,FLOORS,TELS; // TELS: 소속별 전화번호 범위와 사용 중인 번호
 function useData(d){DATA=d;FLOORS=d.groups;BANDS={};
- for(const n of new Set(Object.values(FLOORS).flatMap(f=>Object.values(f)))){const b=BANDS[n]={};for(const k of['used','no','ex','block','tel'])b[k]=nums(d.bands[n]?.[k]||'');b.first=b.used.size?Math.min(...b.used):1;b.last=b.used.size?Math.max(...b.used):0}
+ for(const n of new Set(Object.values(FLOORS).flatMap(f=>Object.values(f)))){const b=BANDS[n]={};for(const k of['used','no','ex','block'])b[k]=nums(d.bands[n]?.[k]||'');b.first=b.used.size?Math.min(...b.used):1;b.last=b.used.size?Math.max(...b.used):0}
  TELS={};for(const[o,p]of Object.entries(d.phones||{})){const[lo,hi]=p.range.split('-').map(Number);TELS[o]={lo,hi,prefix:p.prefix,used:nums(p.used)}}}
 useData(window.IP_DATA);
 const CLOUD=!window.claude&&!!window.FIREBASE_CONFIG&&!!IP_DATA.sample;
@@ -35,15 +35,9 @@ function recommend(nw){const o=[],b=BANDS[nw];
 // 추천할 것: both(IP와 전화번호), ip, tel. 전화번호 자료가 없으면 IP만
 const what=()=>TELS[st.org]?st.what:'ip';
 const fullTel=(org,t)=>t?(TELS[org]?.prefix?TELS[org].prefix+'-':'')+t:'';
-// 그 층이 엑셀에서 쓰는 번호 묶음. 10번 넘게 떨어지면 다른 묶음이고, 한두 개만 외따로 있는 번호는 묶음으로 보지 않는다
-function telGroups(l){const g=[];for(const n of [...l].sort((a,b)=>a-b)){const c=g[g.length-1];if(c&&n-c[c.length-1]<=10)c.push(n);else g.push([n])}
- const big=g.filter(c=>c.length>2);return(big.length?big:g).flat()}
-// 빈 전화번호를 그 층 번호의 사이와 바로 앞뒤(10번 안)부터 작은 순서로, 그다음은 가까운 순서로. 그 층의 가장 작은 번호보다 앞은 추천하지 않는다
-function freeTels(){const t=TELS[st.org],nw=net();if(!t||!nw)return[];const used=new Set(t.used),s=telGroups(BANDS[nw].tel),first=s.length?s[0]:t.lo,near=new Set(s);
- for(const m of Object.values(marks))if(m.tel){used.add(+m.tel);if(s.length&&+m.tel>first&&m.org===st.org&&FLOORS[m.org]?.[m.floor]===nw)near.add(+m.tel)}
- const l=[...near].sort((a,b)=>a-b),o=[];let i=0;
- for(let n=first;n<=t.hi;n++){while(i<l.length&&l[i]<n)i++;if(!used.has(n))o.push([n,Math.min(i?n-l[i-1]:n-first,i<l.length?l[i]-n:1e6)])}
- return o.sort((a,b)=>Math.max(a[1],10)-Math.max(b[1],10)||a[0]-b[0]).map(x=>x[0])}
+// 층과 상관없이 소속 범위 안의 빈 전화번호를 작은 번호부터
+function freeTels(){const t=TELS[st.org],o=[];if(!t||!net())return o;const used=new Set(t.used);for(const m of Object.values(marks))if(m.tel)used.add(+m.tel);
+ for(let n=t.lo;n<=t.hi;n++)if(!used.has(n))o.push(n);return o}
 // 지금 추천하는 짝 목록 [{ip,tel}]
 function current(tels=freeTels()){const nw=net();if(!nw)return[];const w=what();if(manual&&kind(nw,manual)!=='free')manual=null;if(manualTel&&!tels.includes(manualTel))manualTel=null;
  const one=manual||manualTel,ips=w==='tel'?[]:(manual?[manual]:recommend(nw)).map(i=>nw+'.'+i),ts=w==='ip'?[]:manualTel?[manualTel]:tels;
@@ -132,9 +126,8 @@ function draw(){
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
   c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=base==='mine'?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);$('ipbox').hidden=w==='tel';
- $('telbox').hidden=w==='ip';// 가까운 번호를 고른 뒤 찾기 쉽게 작은 번호부터 늘어놓는다
- const list=w==='ip'?[]:tels.slice(0,Math.max(40,items.length)).sort((a,b)=>a-b);$('th').textContent=`이 층과 가까운 빈 전화번호 ${list.length}개`;const rt=new Set(items.map(x=>x.tel));
- $('tels').replaceChildren(...list.map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
+ $('telbox').hidden=w==='ip';$('th').textContent=`${st.org} 빈 전화번호 ${tels.length}개`;const rt=new Set(items.map(x=>x.tel));
+ $('tels').replaceChildren(...(w==='ip'?[]:tels).map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
 }

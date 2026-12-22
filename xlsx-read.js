@@ -28,22 +28,21 @@ async function rows(buf,skip){
 const pack=s=>{const o=[];for(const x of[...s].sort((a,b)=>a-b)){const l=o.at(-1);if(l&&x===l[1]+1)l[1]=x;else o.push([x,x])}return o.map(([a,b])=>a===b?a:a+'-'+b).join(' ')};
 function collect(cfg,all){
  const nets=new Set(Object.values(cfg.groups).flatMap(f=>Object.values(f))),B={};
- for(const n of nets)B[n]={used:new Set,no:new Set,yes:new Set,ex:new Set,block:new Set,tel:new Set};
+ for(const n of nets)B[n]={used:new Set,no:new Set,yes:new Set,ex:new Set,block:new Set};
  const T=Object.entries(cfg.phones||{}).map(([org,p])=>({org,lo:p.range[0],hi:p.range[1],used:new Set}));
  const each=(list,f)=>{for(const ip of list||[]){const i=ip.lastIndexOf('.'),b=B[ip.slice(0,i)];if(b)f(b,+ip.slice(i+1))}};
  each(cfg.blocked,(b,i)=>b.block.add(i));
  for(const row of all){
   if((cfg.skipRowWords||[]).some(w=>row.some(c=>c.includes(w))))continue;
   const flag=row.map(c=>/^(YES|NO)\s*\(/.exec(c)?.[1]).find(Boolean),ex=!!cfg.excludeWord&&row.some(c=>c.trim()===cfg.excludeWord);
-  const here=new Set();
   for(let c of row){for(const[a,b]of cfg.replace||[])c=c.replaceAll(a,b);
    for(const m of c.matchAll(/(?<![\d.])(\d+)\.\s*(\d+)\.\s*(\d+)\.\s*(\d+)(?![\d.])/g)){const b=B[m.slice(1,4).join('.')],i=+m[4];
-    if(!b||i<1||i>254||b.block.has(i))continue;here.add(m.slice(1,4).join('.'));b.used.add(i);if(flag==='YES')b.yes.add(i);if(flag==='NO')b.no.add(i);if(ex)b.ex.add(i)}}
+    if(!b||i<1||i>254||b.block.has(i))continue;b.used.add(i);if(flag==='YES')b.yes.add(i);if(flag==='NO')b.no.add(i);if(ex)b.ex.add(i)}}
   // 전화번호: 숫자만 있는 칸, 또는 "1294~1298 (팩스)"처럼 범위로 시작하는 칸
   if(T.length)for(const c of row){const m=/^\s*(\d{3,5})(?:\s*$|\s*[~-]\s*(\d{3,5})(?!\d))/.exec(c);if(!m)continue;const a=+m[1],z=+(m[2]||a);if(z<a||z-a>999)continue;
-   for(let n=a;n<=z;n++){const t=T.find(t=>n>=t.lo&&n<=t.hi);if(!t)continue;t.used.add(n);for(const w of here)if(Object.values(cfg.groups[t.org]).includes(w))B[w].tel.add(n)}}}
+   for(let n=a;n<=z;n++){const t=T.find(t=>n>=t.lo&&n<=t.hi);if(t)t.used.add(n)}}}
  each(cfg.free,(b,i)=>{for(const k of['used','no','ex'])b[k].delete(i)});
- const bands={};for(const n in B){const b=B[n];bands[n]={used:pack(b.used),no:pack([...b.no].filter(i=>!b.yes.has(i)&&!b.ex.has(i))),ex:pack(b.ex),block:pack(b.block),tel:pack(b.tel)}}
+ const bands={};for(const n in B){const b=B[n];bands[n]={used:pack(b.used),no:pack([...b.no].filter(i=>!b.yes.has(i)&&!b.ex.has(i))),ex:pack(b.ex),block:pack(b.block)}}
  return{bands,phones:Object.fromEntries(T.map(t=>[t.org,{range:t.lo+'-'+t.hi,prefix:String(cfg.phones[t.org].prefix||''),used:pack(t.used)}]))}}
 async function load(files){
  const js=files.filter(f=>/\.json$/i.test(f.name)),xs=files.filter(f=>/\.xlsx$/i.test(f.name));
