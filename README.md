@@ -19,6 +19,14 @@
 
 처음에는 예시 데이터가 보입니다.
 
+### 웹 주소로 열기 (GitHub Pages)
+
+1. 저장소의 Settings → Pages로 갑니다.
+2. Source는 **Deploy from a branch**, Branch는 **main**, 폴더는 **/ (root)** 를 고르고 Save를 누릅니다.
+3. 잠시 뒤 `https://<사용자 이름>.github.io/bank_ip_app/`에서 폰과 PC 모두 열 수 있습니다.
+
+이 주소는 누구나 열 수 있지만 가짜 예시 데이터만 보입니다. 불러온 데이터는 불러온 기기에만 저장되므로, 폰과 PC에서 각각 한 번씩 불러와야 합니다.
+
 ## 내 데이터 불러오기
 
 1. `examples/config.example.json`을 `config.json`으로 복사하고 실제 대역에 맞게 고칩니다.
