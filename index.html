@@ -36,7 +36,9 @@
 <p class="mute"><span id="note"></span> PC나 프린터처럼 전화 목록에 없는 장비는 알 수 없으니, 설정하기 전에 핑으로 한 번 확인해 주세요.</p>
 </main></div>
 <section class="done"><div><h2 id="uh">사용 처리된 IP</h2><p class="mute" id="none">아직 없습니다. 추천받은 IP에서 "사용 처리"를 누르면 여기에 모입니다.</p><ul id="mine"></ul>
-<div class="row"><button id="pdf" disabled>사용 처리된 IP PDF로 꺼내기</button><p id="pmsg" role="status"></p></div></div></section>
+<div class="row"><button id="pdf" disabled>사용 처리된 IP PDF로 꺼내기</button><p id="pmsg" role="status"></p></div>
+<details id="dbox" hidden><summary id="dh"></summary><ul id="done"></ul></details></div></section>
+<dialog id="ask" aria-labelledby="askt"><h2 id="askt"></h2><p>PDF를 꺼낸 뒤 이 IP들은 "내가 사용 처리함" 대신 "사용 중"으로 표시되고, 위 칸에서 빠집니다. 나중에 되돌릴 수 있습니다.</p><div class="row"><button id="yes">네, 바꾸고 PDF 꺼내기</button><button id="no">아니요</button></div></dialog>
 <script src="data.js"></script>
 <script src="xlsx-read.js"></script>
 <script src="pdf.js"></script>

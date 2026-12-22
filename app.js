@@ -13,7 +13,7 @@ try{Object.assign(st,JSON.parse(localStorage.getItem('ip-pick')||'{}'))}catch{}
 const net=()=>FLOORS[st.org]?.[st.floor];
 const id=ip=>ip.replaceAll('.','-');
 function kind(nw,i){const b=BANDS[nw];
- if(marks[id(nw+'.'+i)])return'mine';
+ const m=marks[id(nw+'.'+i)];if(m)return m.done?'used':'mine';
  if(b.block.has(i))return'block';
  if(b.ex.has(i))return'ex';
  if(b.no.has(i))return st.useno?'free':'no';
@@ -28,23 +28,43 @@ const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.
 const say=t=>$('msg').textContent=t;
 function save(){try{localStorage.setItem('ip-pick',JSON.stringify(st))}catch{}}
 // 취소할 대상: 번호판에서 누른 IP가 먼저, 없으면 방금 처리한 IP
-const undoable=()=>(chosen?[chosen]:recent).filter(ip=>marks[id(ip)]&&ip.startsWith(net()+'.'));
+const undoable=()=>(chosen?[chosen]:recent).filter(ip=>marks[id(ip)]&&!marks[id(ip)].done&&ip.startsWith(net()+'.'));
 async function release(ips){if(busy)return;busy=true;draw();let done=0;
  try{for(const ip of ips){await db.doc('marks/'+id(ip)).delete();done++}say((ips.length>1?done+'개의':ips[0])+' 사용 처리를 취소했습니다. 다시 추천에 나옵니다.')}
  catch{say(`${ips.length}개 중 ${done}개만 취소했습니다. 다시 눌러 주세요.`)}
  busy=false;chosen=null;draw()}
 function set(o){Object.assign(st,o);manual=chosen=null;save();say('');draw()}
 // 지금 데이터의 대역에 속한 사용 처리 IP를 소속, 층, 번호 순으로
-function usedRows(){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
- return Object.values(marks).filter(m=>BANDS[m.ip.slice(0,m.ip.lastIndexOf('.'))]).sort((a,b)=>os.indexOf(a.org)-os.indexOf(b.org)||a.floor-b.floor||num(a.ip)-num(b.ip))}
-function drawUsed(){const rows=usedRows();$('uh').textContent=`사용 처리된 IP ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=!rows.length||making;
+function sortRows(rows){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
+ return rows.filter(m=>BANDS[m.ip.slice(0,m.ip.lastIndexOf('.'))]).sort((a,b)=>os.indexOf(a.org)-os.indexOf(b.org)||a.floor-b.floor||num(a.ip)-num(b.ip))}
+const usedRows=()=>sortRows(Object.values(marks).filter(m=>!m.done)); // 아직 PDF로 꺼내지 않은 것
+function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용 처리된 IP ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=!rows.length||making||!ready;
  $('mine').replaceChildren(...rows.map(m=>{const l=document.createElement('li');for(const t of[m.ip,`${m.org} ${m.floor}층`,m.date,m.memo]){const s=document.createElement('span');s.textContent=t||'';l.append(s)}
-  const b=btn('사용 취소',false,async()=>{await release([m.ip]);$('pmsg').textContent=$('msg').textContent});b.removeAttribute('aria-pressed');b.disabled=busy;b.ariaLabel=m.ip+' 사용 취소';l.append(b);return l}))}
+  const b=btn('사용 취소',false,async()=>{await release([m.ip]);$('pmsg').textContent=$('msg').textContent});b.removeAttribute('aria-pressed');b.disabled=busy||making;b.ariaLabel=m.ip+' 사용 취소';l.append(b);return l}))}
 let making=false;
-$('pdf').onclick=async()=>{const d=new Date(),p=x=>String(x).padStart(2,'0'),day=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;making=true;drawUsed();$('pmsg').textContent='PDF를 만드는 중입니다.';
- try{$('pmsg').textContent=await IpPdf.save(await IpPdf.make(usedRows(),day),`사용처리된_IP_${day}.pdf`)?'PDF를 내보냈습니다.':'PDF 저장을 취소했습니다.'}
- catch(x){$('pmsg').textContent=x.shown?x.message:'PDF를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';console.error(x)}
- making=false;drawUsed()};
+const stamp=(d=new Date())=>{const p=x=>String(x).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
+const pnote=t=>$('pmsg').textContent=t;
+// PDF로 꺼낸 묶음: done(꺼낸 시각)이 같은 IP끼리
+function drawDone(){const g=new Map();for(const m of sortRows(Object.values(marks).filter(m=>m.done))){if(!g.has(m.done))g.set(m.done,[]);g.get(m.done).push(m)}
+ const n=[...g.values()].reduce((a,r)=>a+r.length,0);$('dbox').hidden=!n;$('dh').textContent=`PDF로 꺼내 사용 중으로 바꾼 IP ${n}개`;
+ $('done').replaceChildren(...[...g].sort((a,b)=>a[0]<b[0]?1:-1).map(([t,rows])=>{const l=document.createElement('li'),s=document.createElement('span'),d=document.createElement('div');d.className='row';
+  s.textContent=`${t.slice(0,16)}, ${rows.length}개: ${rows.map(m=>m.ip).join(', ')}`;
+  for(const[x,f]of[['PDF 다시 꺼내기',()=>exportPdf(rows,t)],['되돌리기',()=>setDone(rows,null)]]){const b=btn(x,false,f);b.removeAttribute('aria-pressed');b.disabled=making||!ready;d.append(b)}
+  l.append(s,d);return l}))}
+async function exportPdf(rows,t){making=true;drawUsed();pnote('PDF를 만드는 중입니다.');let ok=false;
+ try{ok=await IpPdf.save(await IpPdf.make(rows,t.slice(0,10)),`사용처리된_IP_${t.slice(0,10)}.pdf`);pnote(ok?'PDF를 내보냈습니다.':'PDF 저장을 취소했습니다. 바뀐 것은 없습니다.')}
+ catch(x){pnote((x.shown?x.message:'PDF를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.')+' 바뀐 것은 없습니다.');console.error(x)}
+ making=false;drawUsed();return ok}
+// t가 있으면 사용 중으로, 없으면 "내가 사용 처리함"으로 되돌린다
+async function setDone(rows,t){making=true;drawUsed();let n=0;
+ try{for(const m of rows){const ref=db.doc('marks/'+id(m.ip));if((await ref.get()).exists){const{done,...o}=m;await ref.set(t?{...o,done:t}:o)}n++}
+  pnote(t?`PDF를 내보내고 ${n}개를 사용 중으로 바꿨습니다.`:`${n}개를 "내가 사용 처리함"으로 되돌렸습니다.`)}
+ catch{pnote(`${rows.length}개 중 ${n}개만 바꿨습니다. `+(t?'남은 IP는 PDF 버튼을 다시 눌러 주세요.':'다시 눌러 주세요.'))}
+ making=false;draw()}
+let asking=[];
+$('pdf').onclick=()=>{asking=usedRows();if(!asking.length)return;$('askt').textContent=`IP ${asking.length}개를 사용 중으로 바꿔도 괜찮을까요?`;$('ask').showModal()};
+$('no').onclick=()=>$('ask').close();
+$('yes').onclick=async()=>{$('ask').close();const rows=asking,t=stamp();if(await exportPdf(rows,t))await setDone(rows,t)};
 function draw(){
  drawUsed();
  if(document.activeElement!==$('n'))$('n').value=st.n;$('minus').disabled=+st.n<=1;$('plus').disabled=+st.n>=100;
