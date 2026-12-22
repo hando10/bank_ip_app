@@ -2,29 +2,29 @@
 const IpPdf=(()=>{
 const W=1654,H=2339,M=120,ROW=58,LINE=40; // A4, 200dpi
 const FONT='"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-const COLS=[['번호',0],['소속',110],['층',290],['IP',420],['처리한 날짜',740],['메모',980]];
-const MEMO=W-M*2-980-16;
+const COLS=[['번호',0],['소속',90],['층',240],['IP',340],['전화번호',590],['처리한 날짜',820],['메모',1020]];
+const MEMO=W-M*2-1020-24;
 function wrap(c,t,w){const o=[];let l='';for(const ch of t){if(l&&c.measureText(l+ch).width>w){o.push(l);l=ch.trimStart()}else l+=ch}if(l)o.push(l);return o.length?o:['']}
-async function pages(rows,day){
- const all='사용 처리된 목록번호소속층날짜메모출력일개쪽'+rows.map(r=>r.org+r.floor+r.memo).join('');
+async function pages(rows,day,noun){
+ const all=noun+'사용 처리된 목록전화번호소속층날짜메모출력일개쪽'+rows.map(r=>r.org+r.floor+r.memo).join('');
  // 글꼴을 못 받으면 기기 글꼴로 그린다
  try{await Promise.race([Promise.all([400,700].map(w=>document.fonts.load(`${w} 28px "IBM Plex Sans KR"`,all))),new Promise(r=>setTimeout(r,4000))])}catch{}
  const out=[];let c,y;
  const text=(t,x,yy,w=400,s=28,col='#14110f')=>{c.font=`${w} ${s}px ${FONT}`;c.fillStyle=col;c.fillText(t,x,yy)};
  const page=()=>{const v=document.createElement('canvas');v.width=W;v.height=H;c=v.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);out.push(v);y=M;
-  if(out.length===1){text('사용 처리된 IP 목록',M,y+50,700,58);text(`출력일 ${day}    총 ${rows.length}개`,M,y+110,400,28,'#625a55');y+=160}
+  if(out.length===1){text(`사용 처리된 ${noun} 목록`,M,y+50,700,58);text(`출력일 ${day}    총 ${rows.length}개`,M,y+110,400,28,'#625a55');y+=160}
   c.fillStyle='#14110f';c.fillRect(M,y,W-M*2,ROW);for(const[n,x]of COLS)text(n,M+16+x,y+39,700,26,'#fff');y+=ROW};
  page();
  rows.forEach((r,i)=>{c.font=`400 28px ${FONT}`;const memo=wrap(c,r.memo||'',MEMO),h=ROW+(memo.length-1)*LINE;
   if(y+h>H-M-50)page();
-  const v=[String(i+1),r.org,r.floor+'층',r.ip,r.date||''];v.forEach((t,k)=>text(t,M+16+COLS[k][1],y+39,k===3?700:400));memo.forEach((t,k)=>text(t,M+16+COLS[5][1],y+39+k*LINE));
+  const v=[String(i+1),r.org,r.floor+'층',r.ip,r.tel||'',r.date||''];v.forEach((t,k)=>text(t,M+16+COLS[k][1],y+39,k===3||k===4?700:400));memo.forEach((t,k)=>text(t,M+16+COLS[6][1],y+39+k*LINE));
   y+=h;c.fillStyle='#d8d1cc';c.fillRect(M,y-1,W-M*2,2)});
  out.forEach((v,i)=>{c=v.getContext('2d');c.textAlign='center';text(`${i+1} / ${out.length}쪽`,W/2,H-70,400,24,'#625a55')});
  return out}
-async function make(rows,day){
+async function make(rows,day,noun='IP'){
  const parts=[],at=[];let pos=0;const enc=new TextEncoder(),put=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);pos+=b.length};
  const obj=(n,f)=>{at[n]=pos;put(n+' 0 obj\n');f();put('\nendobj\n')};
- const cs=await pages(rows,day),n=cs.length;
+ const cs=await pages(rows,day,noun),n=cs.length;
  put('%PDF-1.4\n');obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
  obj(2,()=>put(`<</Type/Pages/Count ${n}/Kids[${cs.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`));
  for(let i=0;i<n;i++){const p=3+i*3,blob=await new Promise(r=>cs[i].toBlob(r,'image/jpeg',.92));if(!blob)throw Error('쪽 그림을 만들지 못했습니다.');

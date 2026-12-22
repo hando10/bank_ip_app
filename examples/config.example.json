@@ -18,5 +18,22 @@
     ["10.1.0.105.", "10.10.105."]
   ],
   "excludeWord": "제외",
-  "skipRowWords": ["서버 IP"]
+  "skipRowWords": ["서버 IP"],
+  "phones": {
+    "본사": {
+      "range": [
+        3000,
+        3399
+      ],
+      "prefix": "02-000"
+    },
+    "계열사": {
+      "range": [
+        4000,
+        4099
+      ],
+      "prefix": "02-001"
+    }
+  },
+  "skipSheets": ["유휴"]
 }

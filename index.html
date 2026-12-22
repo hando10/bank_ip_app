@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ko" data-v="e1a52246"><head><meta charset="utf-8">
+<html lang="ko" data-v="038871d1"><head><meta charset="utf-8">
 <title>층별 빈 IP 추천</title>
-<meta name="claude:search" content="소속과 층을 고르면 전화기용 빈 IP를 추천하는 도구입니다. 1번부터 254번까지의 사용 현황을 번호판으로 보여 주고, IP를 복사하거나 사용 처리해 다음 추천에서 뺄 수 있습니다. 흰 바탕에 주황색 추천 번호가 크게 보이는 IP 할당표, IP 관리 대장입니다.">
+<meta name="claude:search" content="소속과 층을 고르면 전화기용 빈 IP와 전화번호를 추천하는 도구입니다. 1번부터 254번까지의 사용 현황을 번호판으로 보여 주고, IP를 복사하거나 사용 처리해 다음 추천에서 뺄 수 있습니다. 흰 바탕에 주황색 추천 번호가 크게 보이는 IP 할당표, IP 관리 대장입니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -10,43 +10,50 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="빈 IP 추천">
 <meta name="theme-color" content="#ff4a1c">
-<link rel="stylesheet" href="style.css?v=e1a52246"></head><body>
+<link rel="stylesheet" href="style.css?v=038871d1"></head><body>
+<main>
 <header><h1>층별 빈 IP 추천</h1></header>
-<main style="padding-bottom:0"><div class="pick">
-<div><h2>소속</h2><div class="row" id="orgs"></div></div>
-<div><h2>층</h2><div class="row" id="floors"></div><p class="mute" id="need">소속을 먼저 골라 주세요.</p></div>
-<div><h2><label for="n">추천 개수</label></h2><div class="num"><button id="minus" aria-label="하나 줄이기">−</button><input type="number" id="n" min="1" max="100" step="1" inputmode="numeric" value="1"><button id="plus" aria-label="하나 늘리기">+</button></div></div>
-</div></main>
-<section class="load" id="acct" hidden><div>
+<div id="top"><section id="acct" hidden>
 <div class="row"><p id="who" role="status"></p><button id="logout" hidden>로그아웃</button></div>
-<div id="login" hidden><div class="row"><button id="google">Google로 로그인</button></div>
+<div id="login" hidden><button id="google">Google로 로그인</button>
 <details id="pwbox" hidden><summary>이메일과 비밀번호로 로그인</summary><form id="plogin"><input type="email" id="email" autocomplete="username" aria-label="이메일" placeholder="이메일" required><input type="password" id="pw" autocomplete="current-password" aria-label="비밀번호" placeholder="비밀번호" required><button id="pgo">로그인</button></form></details>
-<p id="amsg" role="status"></p></div></div></section>
-<section class="load" id="load" hidden><div>
+<p id="amsg" role="status"></p></div></section></div>
+<p id="telnote" class="mute" hidden>지금 데이터에는 전화번호가 없어 IP만 추천합니다. 아래 "설정과 데이터"에서 새 설정 파일(.json)과 엑셀을 다시 넣어 주세요.</p>
+<section class="pick">
+<div class="f"><h2>소속</h2><div id="orgs"></div></div>
+<div class="f"><h2>층</h2><div><div id="floors"></div><p class="mute" id="need"></p></div></div>
+<div class="f"><h2><label for="n">개수</label></h2><div class="two"><div class="num"><button id="minus" aria-label="하나 줄이기">−</button><input type="number" id="n" min="1" max="100" step="1" inputmode="numeric" value="1"><button id="plus" aria-label="하나 늘리기">+</button></div>
+<select id="what" aria-label="추천할 것"><option value="both">IP와 전화번호</option><option value="ip">IP만</option><option value="tel">전화번호만</option></select></div></div>
+</section>
+<div id="out" hidden>
+<section class="card"><p id="cap"></p><div id="ip" aria-live="polite"></div>
+<input type="text" id="memo" maxlength="60" aria-label="메모" placeholder="메모 (선택)">
+<div class="act"><button id="take">사용 처리</button><button id="copy">복사</button></div>
+<div class="after"><p id="msg" role="status"></p><button id="undo" hidden>사용 취소</button><button id="back">추천으로 돌아가기</button></div></section>
+<p class="mute small">엑셀에 없는 장비가 쓰고 있을 수 있으니, 설정하기 전에 핑으로 한 번 확인해 주세요.</p>
+</div>
+<section class="done"><h2 id="uh">사용 처리된 IP</h2><p class="mute" id="none">아직 없습니다. "사용 처리"를 누르면 여기에 모입니다.</p><ul id="mine"></ul>
+<button id="pdf">사용 처리된 목록 PDF로 꺼내기</button><p id="pmsg" role="status"></p></section>
+<div class="more">
+<details id="pickbox"><summary>번호 직접 고르기</summary><div>
+<div id="telbox"><h3 id="th"></h3><div id="tels"></div></div>
+<div id="ipbox"><h3 id="mt"></h3>
+<div class="opts"><label>추천 순서 <select id="mode"><option value="gap">중간 빈 번호부터</option><option value="end">마지막 번호 다음부터</option></select></label>
+<label id="lno"><input type="checkbox" id="useno"><span></span></label></div>
+<p class="keys" id="keys"></p><div id="map"></div></div>
+<p class="mute small" id="note"></p></div></details>
+<details id="dbox" hidden><summary id="dh"></summary><ul id="done"></ul></details>
+<details id="setbox"><summary>설정과 데이터</summary><div id="setin"><section id="load" hidden>
 <p><strong id="src"></strong> <span class="mute">설정 파일(.json)과 엑셀(.xlsx)을 넣어 주세요. 하나씩 여러 번 골라도 되고, 여기로 끌어다 놓아도 됩니다. <span id="where">파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</span></span></p>
 <div class="row"><label class="file">파일 추가<input type="file" id="files" multiple accept=".json,.xlsx"></label><button id="apply" hidden>적용</button><button id="push" hidden>이 기기에 있던 데이터 올리기</button><button id="reset">예시로 되돌리기</button></div>
-<ul id="picked" hidden></ul><p id="hint" class="mute" hidden>IP가 적힌 엑셀을 모두 넣은 뒤 적용해 주세요. 빠진 엑셀에만 있는 IP는 빈 IP로 추천될 수 있습니다.</p>
-<p id="lmsg" role="status"></p></div></section>
-<div id="out" hidden>
-<div class="hero"><div>
-<p id="cap"></p><div id="ip" aria-live="polite"></div>
-<div class="act"><button class="main" id="copy">IP 복사</button><input type="text" id="memo" maxlength="60" aria-label="메모" placeholder="메모 (전화번호, 부서 등)"><button id="take">사용 처리</button><button id="back">추천으로 돌아가기</button></div>
-<div class="after"><p id="msg" role="status"></p><button id="undo" hidden>사용 취소</button></div></div></div>
-<main>
-<div class="opts">
-<label>추천 순서 <select id="mode"><option value="gap">중간 빈 번호부터</option><option value="end">마지막 번호 다음부터</option></select></label>
-<label id="lno"><input type="checkbox" id="useno"><span></span></label>
+<ul id="picked" hidden></ul><p id="hint" class="mute" hidden>IP와 전화번호가 적힌 엑셀을 모두 넣은 뒤 적용해 주세요. 빠진 엑셀에만 있는 번호는 빈 번호로 추천될 수 있습니다.</p>
+<p id="lmsg" role="status"></p></section></div></details>
 </div>
-<section><h2 id="mt"></h2><p class="keys" id="keys"></p><div id="map"></div></section>
-<p class="mute"><span id="note"></span> PC나 프린터처럼 전화 목록에 없는 장비는 알 수 없으니, 설정하기 전에 핑으로 한 번 확인해 주세요.</p>
-</main></div>
-<section class="done"><div><h2 id="uh">사용 처리된 IP</h2><p class="mute" id="none">아직 없습니다. 추천받은 IP에서 "사용 처리"를 누르면 여기에 모입니다.</p><ul id="mine"></ul>
-<div class="row"><button id="pdf" disabled>사용 처리된 IP PDF로 꺼내기</button><p id="pmsg" role="status"></p></div>
-<details id="dbox" hidden><summary id="dh"></summary><ul id="done"></ul></details></div></section>
+</main>
 <dialog id="ask" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button id="yes">네, 바꾸고 PDF 꺼내기</button><button id="no">아니요</button></div></dialog>
-<script src="data.js?v=e1a52246"></script>
-<script src="xlsx-read.js?v=e1a52246"></script>
-<script src="pdf.js?v=e1a52246"></script>
-<script src="firebase-config.js?v=e1a52246"></script>
-<script src="cloud.js?v=e1a52246"></script>
-<script src="app.js?v=e1a52246"></script></body></html>
+<script src="data.js?v=038871d1"></script>
+<script src="xlsx-read.js?v=038871d1"></script>
+<script src="pdf.js?v=038871d1"></script>
+<script src="firebase-config.js?v=038871d1"></script>
+<script src="cloud.js?v=038871d1"></script>
+<script src="app.js?v=038871d1"></script></body></html>

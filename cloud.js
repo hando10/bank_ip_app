@@ -13,6 +13,9 @@ const store={
   create:d=>tx(async t=>{if((await t.get(r)).exists())return false;t.set(r,d);return true}),
   set:d=>tx(async t=>{await t.get(r);t.set(r,d)}),
   delete:()=>tx(async t=>{await t.get(r);t.delete(r)})}},
+ // 여러 문서를 한 번에: 하나라도 이미 있으면 아무것도 쓰지 않는다
+ createAll:l=>tx(async t=>{const r=l.map(([k])=>F.doc(fs,'marks/'+k));for(const x of r)if((await t.get(x)).exists())return false;l.forEach(([,d],i)=>t.set(r[i],d));return true}),
+ deleteAll:l=>tx(async t=>{const r=l.map(k=>F.doc(fs,'marks/'+k));for(const x of r)await t.get(x);r.forEach(x=>t.delete(x))}),
  collection:p=>({onSnapshot:(ok,bad)=>F.onSnapshot(F.collection(fs,p),q=>ok({docs:q.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:q.metadata}),bad)})};
 async function start(config,tell){cfg=config;
  const[app,a,f]=await Promise.all(['app','auth','firestore'].map(n=>import(`${SDK}firebase-${n}.js`)));A=a;F=f;
@@ -30,5 +33,5 @@ async function locked(){const base=cfg.emulator?'http://127.0.0.1:8085':'https:/
  for(const p of['app/data','marks'])if((await fetch(`${base}/v1/projects/${cfg.projectId}/databases/(default)/documents/${p}?key=${cfg.apiKey}`,{cache:'no-store'})).status!==403)return false;return true}
 async function saveData(d){let ok=false;try{ok=await locked()}catch{throw Error('보안 규칙을 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.')}
  if(!ok)throw Error('Firestore 보안 규칙이 열려 있어 올리지 않았습니다. firestore.rules를 콘솔에 먼저 게시해 주세요.');
- await store.doc('app/data').set({note:d.note||'',groups:d.groups,bands:d.bands,savedAt:F.serverTimestamp()})}
+ await store.doc('app/data').set({note:d.note||'',groups:d.groups,bands:d.bands,phones:d.phones||{},savedAt:F.serverTimestamp()})}
 return{start,google,password,logout,saveData,store}})();
