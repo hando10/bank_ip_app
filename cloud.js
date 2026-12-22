@@ -1,7 +1,7 @@
 // 폰과 컴퓨터가 같은 데이터를 쓰도록 Firebase에 로그인하고 동기화한다. firebase-config.js가 비어 있으면 쓰지 않는다.
 const IpCloud=(()=>{
-const SDK='https://www.gstatic.com/firebasejs/13.5.0/';
-const TEXT={'auth/popup-blocked':'브라우저가 로그인 창을 막았습니다. 팝업을 허용하거나 이메일과 비밀번호로 로그인해 주세요.','auth/popup-closed-by-user':'로그인 창이 닫혔습니다. 다시 눌러 주세요.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'이 주소가 Firebase의 승인된 도메인에 없습니다.','auth/operation-not-allowed':'Firebase 콘솔에서 이 로그인 방법을 켜 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/too-many-requests':'여러 번 틀려 잠시 막혔습니다. 조금 뒤에 다시 해 주세요.','auth/invalid-credential':'이메일이나 비밀번호가 맞지 않습니다.','auth/wrong-password':'이메일이나 비밀번호가 맞지 않습니다.','auth/user-not-found':'이메일이나 비밀번호가 맞지 않습니다.','auth/invalid-email':'이메일 주소를 확인해 주세요.'};
+const SDK='./vendor/firebase/'; // Firebase JS SDK 13.5.1
+const TEXT={'auth/popup-blocked':'브라우저가 로그인 창을 막았습니다. 팝업을 허용하거나, 홈 화면 앱이라면 Safari나 Chrome에서 주소를 열어 로그인해 주세요.','auth/popup-closed-by-user':'로그인 창이 닫혔습니다. 다시 눌러 주세요.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'이 주소가 Firebase의 승인된 도메인에 없습니다.','auth/operation-not-allowed':'Firebase 콘솔에서 이 로그인 방법을 켜 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/too-many-requests':'여러 번 틀려 잠시 막혔습니다. 조금 뒤에 다시 해 주세요.','auth/invalid-credential':'이메일이나 비밀번호가 맞지 않습니다.','auth/wrong-password':'이메일이나 비밀번호가 맞지 않습니다.','auth/user-not-found':'이메일이나 비밀번호가 맞지 않습니다.','auth/invalid-email':'이메일 주소를 확인해 주세요.'};
 const why=e=>TEXT[e.code]??`로그인하지 못했습니다. (${e.code||e.message})`;
 let cfg,A,F,auth,fs,stops=[];
 const stop=()=>{for(const f of stops.splice(0))f()};

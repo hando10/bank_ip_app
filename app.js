@@ -1,4 +1,4 @@
-const APP_VERSION='611a1aa7';
+const APP_VERSION='e1a52246';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -80,7 +80,7 @@ $('no').onclick=()=>$('ask').close();
 $('yes').onclick=async()=>{$('ask').close();const rows=asking,t=stamp();if(await exportPdf(rows,t))await setDone(rows,t)};
 function drawAcct(){const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;
  $('who').textContent={checking:'로그인 상태를 확인하는 중입니다.',out:'지금은 가짜 예시 데이터입니다. 로그인하면 함께 쓰는 데이터를 볼 수 있습니다.',in:`${acct.email} 계정으로 로그인했습니다.`,denied:`${acct.email} 계정은 허용되지 않았습니다. 가짜 예시 데이터만 보입니다.`,error:'서버에 연결하지 못했습니다. 인터넷을 확인하고 새로고침해 주세요. 가짜 예시 데이터만 보입니다.'}[s];
- $('login').hidden=s!=='out';$('logout').hidden=!inn;if(s!=='out')$('amsg').textContent='';
+ $('login').hidden=s!=='out';$('pwbox').hidden=!window.FIREBASE_PASSWORD_LOGIN;$('logout').hidden=!inn;if(s!=='out')$('amsg').textContent='';
  $('where').textContent='파일은 이 브라우저에서 읽고, 뽑아낸 IP 번호만 함께 쓰는 저장소에 올립니다.';$('push').hidden=!DATA.sample||!localData()}
 function draw(){
  drawUsed();

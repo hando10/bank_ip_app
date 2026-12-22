@@ -75,7 +75,9 @@
 1. Firebase 콘솔에서 웹 앱을 만들고 Authentication(Google, 필요하면 이메일/비밀번호)과 Firestore를 켭니다.
 2. `firestore.rules`를 Firestore → 규칙에 붙여 넣고, 허용할 이메일이나 사용자 UID로 바꿔 게시합니다. 실제 이메일은 콘솔에만 적습니다.
 3. Authentication → 설정 → 승인된 도메인에 앱 주소의 도메인을 추가합니다.
-4. `firebase-config.js`에 콘솔의 `firebaseConfig` 값을 적습니다.
+4. `firebase-config.js`에 콘솔의 `firebaseConfig` 값을 적습니다. 이메일/비밀번호 로그인을 켰으면 `FIREBASE_PASSWORD_LOGIN`을 `true`로 바꿉니다.
+
+이 저장소의 `firebase-config.js`는 만든 사람의 프로젝트에 연결되어 있습니다. 복사해서 쓰려면 자기 값이나 `null`로 바꾸세요.
 
 로그인하지 않았거나 허용되지 않은 계정에는 가짜 예시 데이터만 보입니다. 규칙이 열려 있으면 앱이 데이터를 올리지 않습니다.
 
@@ -91,6 +93,7 @@
 | `icons/`, `manifest.webmanifest` | 앱 아이콘과 홈 화면 추가 설정 |
 | `tools/version.py` | 파일을 고친 뒤 실행하면 버전 표시를 바꿔 예전 파일이 섞이지 않게 합니다 |
 | `cloud.js`, `firebase-config.js`, `firestore.rules` | 로그인과 동기화, 연결 설정, 보안 규칙 |
+| `vendor/firebase/` | Firebase JavaScript SDK 13.5.1 (Apache 2.0) |
 | `examples/` | 예시 설정 파일과 엑셀 |
 
 `.gitignore`가 `config.json`과 `examples/` 밖의 엑셀을 막아 두었습니다. 실제 데이터 파일을 강제로 올리지 마세요.

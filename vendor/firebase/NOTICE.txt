@@ -1,0 +1,2 @@
+Firebase JavaScript SDK 13.5.1 (npm: firebase), Copyright Google LLC, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+가져오기 주소만 같은 폴더로 바꿨다.
