@@ -34,7 +34,19 @@ async function release(ips){if(busy)return;busy=true;draw();let done=0;
  catch{say(`${ips.length}개 중 ${done}개만 취소했습니다. 다시 눌러 주세요.`)}
  busy=false;chosen=null;draw()}
 function set(o){Object.assign(st,o);manual=chosen=null;save();say('');draw()}
+// 지금 데이터의 대역에 속한 사용 처리 IP를 소속, 층, 번호 순으로
+function usedRows(){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
+ return Object.values(marks).filter(m=>BANDS[m.ip.slice(0,m.ip.lastIndexOf('.'))]).sort((a,b)=>os.indexOf(a.org)-os.indexOf(b.org)||a.floor-b.floor||num(a.ip)-num(b.ip))}
+function drawUsed(){const rows=usedRows();$('uh').textContent=`사용 처리된 IP ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=!rows.length||making;
+ $('mine').replaceChildren(...rows.map(m=>{const l=document.createElement('li');for(const t of[m.ip,`${m.org} ${m.floor}층`,m.date,m.memo]){const s=document.createElement('span');s.textContent=t||'';l.append(s)}
+  const b=btn('사용 취소',false,async()=>{await release([m.ip]);$('pmsg').textContent=$('msg').textContent});b.removeAttribute('aria-pressed');b.disabled=busy;b.ariaLabel=m.ip+' 사용 취소';l.append(b);return l}))}
+let making=false;
+$('pdf').onclick=async()=>{const d=new Date(),p=x=>String(x).padStart(2,'0'),day=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;making=true;drawUsed();$('pmsg').textContent='PDF를 만드는 중입니다.';
+ try{$('pmsg').textContent=await IpPdf.save(await IpPdf.make(usedRows(),day),`사용처리된_IP_${day}.pdf`)?'PDF를 내보냈습니다.':'PDF 저장을 취소했습니다.'}
+ catch(x){$('pmsg').textContent=x.shown?x.message:'PDF를 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';console.error(x)}
+ making=false;drawUsed()};
 function draw(){
+ drawUsed();
  if(document.activeElement!==$('n'))$('n').value=st.n;$('minus').disabled=+st.n<=1;$('plus').disabled=+st.n>=100;
  $('orgs').replaceChildren(...Object.keys(FLOORS).map(o=>btn(o,o===st.org,()=>set({org:o,floor:null}))));
  $('floors').replaceChildren(...Object.keys(FLOORS[st.org]||{}).map(f=>btn(f+'층',f===String(st.floor),()=>set({floor:f}))));
@@ -58,10 +70,6 @@ function draw(){
  $('map').replaceChildren(...cells);
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
- const mine=Object.values(marks).filter(m=>m.ip.startsWith(nw+'.')).sort((a,b)=>a.ip.split('.')[3]-b.ip.split('.')[3]);
- $('none').hidden=!!mine.length;
- $('mine').replaceChildren(...mine.map(m=>{const l=document.createElement('li'),s=document.createElement('span');s.textContent=[m.ip,m.org+' '+m.floor+'층',m.date,m.memo].filter(Boolean).join('  ·  ');
-  l.append(s,btn('사용 취소',false,()=>release([m.ip])));l.lastChild.removeAttribute('aria-pressed');return l}));
 }
 const count=v=>Math.min(100,Math.max(1,Math.round(+v)||1));
 $('n').oninput=e=>{if(e.target.value)set({n:count(e.target.value)})};$('n').onchange=e=>{e.target.value=st.n};$('n').onfocus=e=>e.target.select();
