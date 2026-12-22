@@ -76,11 +76,31 @@ $('take').onclick=async()=>{const ips=current(),d=new Date(),p=x=>String(x).padS
   $('memo').value='';manual=null;say(`${done}개를 사용 처리했습니다. 다음 빈 IP를 추천합니다.`+(taken.length?` 이미 처리된 IP: ${taken.join(', ')}`:''))}
  catch{say(`저장하지 못했습니다. ${done}개만 사용 처리됐습니다. 다시 눌러 주세요.`)}
  busy=false;draw()};
-$('files').onchange=async e=>{const fs=[...e.target.files];e.target.value='';$('lmsg').textContent='읽는 중입니다.';
- try{const d=await IpExcel.load(fs);useData(d);let kept=true;try{localStorage.setItem('ip-data',JSON.stringify(d))}catch{kept=false}
-  set({org:null,floor:null});$('lmsg').textContent=`불러왔습니다. 사용 중인 IP ${Object.values(BANDS).reduce((a,b)=>a+b.used.size,0)}개를 찾았습니다.`+(kept?'':' 저장 공간을 쓸 수 없어 새로고침하면 사라집니다.')}
- catch(x){$('lmsg').textContent=x.message}};
-$('reset').onclick=()=>{try{localStorage.removeItem('ip-data')}catch{}useData(IP_DATA);$('lmsg').textContent='';set({org:null,floor:null})};
+// 파일을 하나씩 골라도 picked에 모아 두었다가 함께 읽는다
+let picked=[],cfgInfo=null,loading=false;
+const isCfg=f=>/\.json$/i.test(f.name),excels=()=>picked.filter(f=>!isCfg(f));
+async function addFiles(list){if(loading)return;const skipped=[];
+ for(const f of list){if(!/\.(json|xlsx)$/i.test(f.name)){skipped.push(f.name);continue}
+  picked=picked.filter(p=>isCfg(f)?!isCfg(p):p.name!==f.name);picked.push(f)}
+ await readCfg();$('lmsg').textContent=skipped.length?`읽을 수 없는 형식입니다: ${skipped.join(', ')}. 설정 파일은 .json, 엑셀은 .xlsx로 저장해 주세요.`:'';drawFiles();
+ // 설정 파일에 엑셀 개수가 적혀 있으면 다 모였을 때 바로 적용한다
+ if(!skipped.length&&cfgInfo?.need&&excels().length===cfgInfo.need)apply()}
+async function readCfg(){const c=picked.find(isCfg);cfgInfo=null;if(!c)return;try{const n=JSON.parse(await c.text())?.excelCount;cfgInfo={need:Number.isInteger(n)&&n>0?n:0}}catch{cfgInfo={need:0}}}
+function drawFiles(){const x=excels(),c=picked.find(isCfg),need=cfgInfo?.need||0,left=need-x.length;
+ const li=(t,f)=>{const l=document.createElement('li'),s=document.createElement('span');s.textContent=t;l.append(s);if(f){const b=btn('빼기',false,async()=>{picked=picked.filter(p=>p!==f);await readCfg();$('lmsg').textContent='';drawFiles()});b.removeAttribute('aria-pressed');b.ariaLabel=f.name+' 빼기';b.disabled=loading;l.append(b)}else l.className='todo';return l};
+ $('picked').hidden=$('apply').hidden=!picked.length;
+ $('picked').replaceChildren(li(c?'✓ 설정 파일: '+c.name:'아직 없음: 설정 파일(.json)',c),...x.map(f=>li('✓ 엑셀: '+f.name,f)),...(x.length&&left<=0?[]:x.length&&!need?[]:[li(need?`아직 없음: 엑셀(.xlsx) ${left}개`:'아직 없음: 엑셀(.xlsx)')]));
+ $('apply').disabled=loading||!c||!x.length||left>0;$('apply').textContent=x.length?`엑셀 ${x.length}개로 적용`:'적용';
+ $('hint').hidden=!(c&&x.length&&!need)}
+async function apply(){if(loading)return;loading=true;drawFiles();$('lmsg').textContent='읽는 중입니다.';
+ try{const d=await IpExcel.load(picked);useData(d);let kept=true;try{localStorage.setItem('ip-data',JSON.stringify(d))}catch{kept=false}
+  set({org:null,floor:null});$('lmsg').textContent=`불러왔습니다. 엑셀 ${excels().length}개에서 사용 중인 IP ${Object.values(BANDS).reduce((a,b)=>a+b.used.size,0)}개를 찾았습니다.`+(kept?'':' 저장 공간을 쓸 수 없어 새로고침하면 사라집니다.')}
+ catch(x){$('lmsg').textContent=x.message}
+ loading=false;drawFiles()}
+$('files').onchange=e=>{const l=[...e.target.files];e.target.value='';addFiles(l)};
+$('apply').onclick=apply;
+$('load').ondragover=e=>{e.preventDefault()};$('load').ondrop=e=>{e.preventDefault();addFiles([...e.dataTransfer.files])};
+$('reset').onclick=()=>{try{localStorage.removeItem('ip-data')}catch{}picked=[];cfgInfo=null;drawFiles();useData(IP_DATA);$('lmsg').textContent='';set({org:null,floor:null})};
 function start(s){if(s?.st){Object.assign(st,s.st);manual=s.manual;$('memo').value=s.memo||''}draw()}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,manual,memo:$('memo').value}));
 hot?.ready?hot.ready(start):start(hot?.data);
