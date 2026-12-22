@@ -8,7 +8,7 @@ function useData(d){DATA=d;FLOORS=d.groups;BANDS={};
 useData(window.IP_DATA);
 try{const d=IP_DATA.sample&&JSON.parse(localStorage.getItem('ip-data'));if(d)useData(d)}catch{}
 const NAME={used:'사용 중',no:'사용 중 (전화 상태 NO)',ex:'사용 중 (비고 "제외")',block:'서버 또는 사용금지',mine:'내가 사용 처리함',low:'비워 두는 앞번호',free:'비어 있음',rec:'추천'};
-let st={org:null,floor:null,n:'1',mode:'gap',useno:false},manual=null,marks={},db=null,ready=false,busy=false;
+let st={org:null,floor:null,n:'1',mode:'gap',useno:false},manual=null,marks={},db=null,ready=false,busy=false,recent=[],chosen=null; // recent: 방금 사용 처리한 IP, chosen: 번호판에서 누른 사용 처리 IP
 try{Object.assign(st,JSON.parse(localStorage.getItem('ip-pick')||'{}'))}catch{}
 const net=()=>FLOORS[st.org]?.[st.floor];
 const id=ip=>ip.replaceAll('.','-');
@@ -27,7 +27,13 @@ function current(){const nw=net();if(!nw)return[];if(manual&&kind(nw,manual)!=='
 const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on);b.onclick=f;return b};
 const say=t=>$('msg').textContent=t;
 function save(){try{localStorage.setItem('ip-pick',JSON.stringify(st))}catch{}}
-function set(o){Object.assign(st,o);manual=null;save();say('');draw()}
+// 취소할 대상: 번호판에서 누른 IP가 먼저, 없으면 방금 처리한 IP
+const undoable=()=>(chosen?[chosen]:recent).filter(ip=>marks[id(ip)]&&ip.startsWith(net()+'.'));
+async function release(ips){if(busy)return;busy=true;draw();let done=0;
+ try{for(const ip of ips){await db.doc('marks/'+id(ip)).delete();done++}say((ips.length>1?done+'개의':ips[0])+' 사용 처리를 취소했습니다. 다시 추천에 나옵니다.')}
+ catch{say(`${ips.length}개 중 ${done}개만 취소했습니다. 다시 눌러 주세요.`)}
+ busy=false;chosen=null;draw()}
+function set(o){Object.assign(st,o);manual=chosen=null;save();say('');draw()}
 function draw(){
  if(document.activeElement!==$('n'))$('n').value=st.n;$('minus').disabled=+st.n<=1;$('plus').disabled=+st.n>=100;
  $('orgs').replaceChildren(...Object.keys(FLOORS).map(o=>btn(o,o===st.org,()=>set({org:o,floor:null}))));
@@ -41,30 +47,32 @@ function draw(){
  const e=$('ip');e.className=!ips.length?'none':ips.length>1?'many':'';
  e.replaceChildren(...(ips.length?ips:['조건에 맞는 빈 IP가 없습니다. 추천 순서를 바꿔 보세요.']).map(t=>{const d=document.createElement('div');d.textContent=t;return d}));
  $('copy').disabled=!ips.length;$('take').disabled=!ips.length||!ready||busy;$('back').hidden=!manual;
+ const un=undoable();$('undo').hidden=!un.length;$('undo').disabled=busy||!ready;$('undo').textContent=chosen?`${chosen} 사용 취소`:`방금 처리한 ${un.length}개 취소`;
  if(!manual&&ips.length&&ips.length<+st.n)say(`${st.n}개를 요청했지만 빈 IP가 ${ips.length}개뿐입니다.`);
  $('mode').value=st.mode;$('useno').checked=st.useno;
  $('lno').hidden=!b.no.size;$('lno').lastChild.textContent=`상태가 NO인 전화 IP ${b.no.size}개도 추천`;
  const seen=new Set(),cells=[];let free=0;
  for(let i=1;i<255;i++){let k=kind(nw,i);if(k==='free')free++;const base=k;if(rec.has(nw+'.'+i))k='rec';seen.add(k);
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
-  c.onclick=()=>{if(base==='free'){manual=i;say('')}else say(`${nw}.${i}: ${NAME[base]}`+(marks[id(nw+'.'+i)]?.memo?`, ${marks[id(nw+'.'+i)].memo}`:''));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
+  c.onclick=()=>{chosen=base==='mine'?nw+'.'+i:null;if(base==='free'){manual=i;say('')}else say(`${nw}.${i}: ${NAME[base]}`+(marks[id(nw+'.'+i)]?.memo?`, ${marks[id(nw+'.'+i)].memo}`:''));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
  const mine=Object.values(marks).filter(m=>m.ip.startsWith(nw+'.')).sort((a,b)=>a.ip.split('.')[3]-b.ip.split('.')[3]);
  $('none').hidden=!!mine.length;
  $('mine').replaceChildren(...mine.map(m=>{const l=document.createElement('li'),s=document.createElement('span');s.textContent=[m.ip,m.org+' '+m.floor+'층',m.date,m.memo].filter(Boolean).join('  ·  ');
-  l.append(s,btn('사용 취소',false,async()=>{try{await db.doc('marks/'+id(m.ip)).delete();say(m.ip+' 사용 처리를 취소했습니다.')}catch{say('취소하지 못했습니다. 다시 눌러 주세요.')}}));l.lastChild.removeAttribute('aria-pressed');return l}));
+  l.append(s,btn('사용 취소',false,()=>release([m.ip])));l.lastChild.removeAttribute('aria-pressed');return l}));
 }
 const count=v=>Math.min(100,Math.max(1,Math.round(+v)||1));
 $('n').oninput=e=>{if(e.target.value)set({n:count(e.target.value)})};$('n').onchange=e=>{e.target.value=st.n};$('n').onfocus=e=>e.target.select();
 $('minus').onclick=()=>set({n:count(+st.n-1)});$('plus').onclick=()=>set({n:count(+st.n+1)});$('mode').onchange=e=>set({mode:e.target.value});
 $('useno').onchange=e=>set({useno:e.target.checked});
+$('undo').onclick=()=>release(undoable());
 $('back').onclick=()=>{manual=null;say('');draw()};
 $('copy').onclick=async()=>{const t=current().join('\n');try{await navigator.clipboard.writeText(t);say('복사했습니다.')}catch{say('복사가 막혀 있습니다. IP를 눌러 선택한 뒤 직접 복사해 주세요.')}};
-$('take').onclick=async()=>{const ips=current(),d=new Date(),p=x=>String(x).padStart(2,'0'),memo=$('memo').value.trim(),org=st.org,floor=st.floor;busy=true;draw();let done=0,taken=[];
+$('take').onclick=async()=>{const ips=current(),d=new Date(),p=x=>String(x).padStart(2,'0'),memo=$('memo').value.trim(),org=st.org,floor=st.floor;busy=true;chosen=null;recent=[];draw();let done=0,taken=[];
  try{for(const ip of ips){const ref=db.doc('marks/'+id(ip));if((await ref.get()).exists){taken.push(ip);continue}
-  await ref.set({ip,org,floor:String(floor),memo,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`});done++}
+  await ref.set({ip,org,floor:String(floor),memo,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`});done++;recent.push(ip)}
   $('memo').value='';manual=null;say(`${done}개를 사용 처리했습니다. 다음 빈 IP를 추천합니다.`+(taken.length?` 이미 처리된 IP: ${taken.join(', ')}`:''))}
  catch{say(`저장하지 못했습니다. ${done}개만 사용 처리됐습니다. 다시 눌러 주세요.`)}
  busy=false;draw()};

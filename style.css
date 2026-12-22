@@ -27,7 +27,7 @@ button:disabled{opacity:.45;cursor:default}
 .hero button,.hero input[type=text]{border-color:#1a0b05;background:transparent;color:#1a0b05}
 .hero button.main{background:#1a0b05;color:#fff}.hero input::placeholder{color:#1a0b05;opacity:.75}
 .hero :focus-visible{outline-color:#1a0b05}
-#msg{min-height:1.6em;margin-top:10px;font-weight:600}
+#msg{font-weight:600}.after{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;min-height:44px;margin-top:10px}
 .opts{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;margin-bottom:28px}
 .opts label{display:flex;gap:8px;align-items:center;min-height:44px}.opts input{width:20px;height:20px;accent-color:var(--hot)}
 #map{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px}
