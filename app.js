@@ -1,4 +1,4 @@
-const APP_VERSION='038871d1';
+const APP_VERSION='c338e7dd';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -35,12 +35,14 @@ function recommend(nw){const o=[],b=BANDS[nw];
 // 추천할 것: both(IP와 전화번호), ip, tel. 전화번호 자료가 없으면 IP만
 const what=()=>TELS[st.org]?st.what:'ip';
 const fullTel=(org,t)=>t?(TELS[org]?.prefix?TELS[org].prefix+'-':'')+t:'';
-// 빈 전화번호를 그 층이 쓰는 번호와 가까운 순서로
-function freeTels(){const t=TELS[st.org],nw=net();if(!t||!nw)return[];const used=new Set(t.used),near=new Set(BANDS[nw].tel);
- for(const m of Object.values(marks))if(m.tel){used.add(+m.tel);if(m.org===st.org&&FLOORS[m.org]?.[m.floor]===nw)near.add(+m.tel)}
- const s=[...near].sort((a,b)=>a-b),o=[];let i=0;
- for(let n=t.lo;n<=t.hi;n++){if(used.has(n))continue;while(i<s.length&&s[i]<n)i++;o.push([n,Math.min(i<s.length?s[i]-n:1e6,i?n-s[i-1]:1e6)])}
- return o.sort((a,b)=>a[1]-b[1]||a[0]-b[0]).map(x=>x[0])}
+// 그 층이 엑셀에서 쓰는 번호 묶음. 10번 넘게 떨어지면 다른 묶음이고, 한두 개만 외따로 있는 번호는 묶음으로 보지 않는다
+function telGroups(l){const g=[];for(const n of [...l].sort((a,b)=>a-b)){const c=g[g.length-1];if(c&&n-c[c.length-1]<=10)c.push(n);else g.push([n])}
+ const big=g.filter(c=>c.length>2);return(big.length?big:g).flat()}
+// 빈 전화번호를 그 층 번호의 사이와 바로 뒤(10번 안)부터 작은 순서로, 그다음은 가까운 순서로. 그 층의 가장 작은 번호보다 앞은 추천하지 않는다
+function freeTels(){const t=TELS[st.org],nw=net();if(!t||!nw)return[];const used=new Set(t.used),s=telGroups(BANDS[nw].tel),first=s.length?s[0]:t.lo,near=new Set(s);
+ for(const m of Object.values(marks))if(m.tel){used.add(+m.tel);if(s.length&&+m.tel>first&&m.org===st.org&&FLOORS[m.org]?.[m.floor]===nw)near.add(+m.tel)}
+ const o=[];let prev=first;for(let n=first;n<=t.hi;n++){if(near.has(n))prev=n;if(!used.has(n))o.push([n,n-prev])}
+ return o.sort((a,b)=>Math.max(a[1],10)-Math.max(b[1],10)||a[0]-b[0]).map(x=>x[0])}
 // 지금 추천하는 짝 목록 [{ip,tel}]
 function current(tels=freeTels()){const nw=net();if(!nw)return[];const w=what();if(manual&&kind(nw,manual)!=='free')manual=null;if(manualTel&&!tels.includes(manualTel))manualTel=null;
  const one=manual||manualTel,ips=w==='tel'?[]:(manual?[manual]:recommend(nw)).map(i=>nw+'.'+i),ts=w==='ip'?[]:manualTel?[manualTel]:tels;
@@ -129,7 +131,7 @@ function draw(){
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
   c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=base==='mine'?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);$('ipbox').hidden=w==='tel';
- $('telbox').hidden=w==='ip';$('th').textContent=`빈 전화번호 ${tels.length}개 중 이 층과 가까운 ${Math.min(tels.length,40)}개`;const rt=new Set(items.map(x=>x.tel));
+ $('telbox').hidden=w==='ip';$('th').textContent=`이 층 번호와 가까운 빈 전화번호 ${Math.min(tels.length,40)}개`;const rt=new Set(items.map(x=>x.tel));
  $('tels').replaceChildren(...(w==='ip'?[]:tels.slice(0,40)).map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
