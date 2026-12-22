@@ -78,6 +78,7 @@
 | `pdf.js` | 사용 처리된 IP 목록을 PDF로 만들기 |
 | `data.js` | 처음 보이는 가짜 예시 데이터 |
 | `icons/`, `manifest.webmanifest` | 앱 아이콘과 홈 화면 추가 설정 |
+| `tools/version.py` | 파일을 고친 뒤 실행하면 버전 표시를 바꿔 예전 파일이 섞이지 않게 합니다 |
 | `examples/` | 예시 설정 파일과 엑셀 |
 
 `.gitignore`가 `config.json`과 `examples/` 밖의 엑셀을 막아 두었습니다. 실제 데이터 파일을 강제로 올리지 마세요.

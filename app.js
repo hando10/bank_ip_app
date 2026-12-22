@@ -1,3 +1,8 @@
+const APP_VERSION='95a51028';
+// 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
+const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
+if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
+ if(again)fetch(location.href,{cache:'reload'}).catch(()=>{}).then(()=>location.reload())}
 {
 const $=i=>document.getElementById(i);
 const nums=s=>new Set(s.split(' ').filter(Boolean).flatMap(p=>{const[a,b=a]=p.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>a+i)}));
@@ -38,7 +43,7 @@ function set(o){Object.assign(st,o);manual=chosen=null;save();say('');draw()}
 function sortRows(rows){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
  return rows.filter(m=>BANDS[m.ip.slice(0,m.ip.lastIndexOf('.'))]).sort((a,b)=>os.indexOf(a.org)-os.indexOf(b.org)||a.floor-b.floor||num(a.ip)-num(b.ip))}
 const usedRows=()=>sortRows(Object.values(marks).filter(m=>!m.done)); // 아직 PDF로 꺼내지 않은 것
-function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용 처리된 IP ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=!rows.length||making||!ready;
+function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용 처리된 IP ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=making;
  $('mine').replaceChildren(...rows.map(m=>{const l=document.createElement('li');for(const t of[m.ip,`${m.org} ${m.floor}층`,m.date,m.memo]){const s=document.createElement('span');s.textContent=t||'';l.append(s)}
   const b=btn('사용 취소',false,async()=>{await release([m.ip]);$('pmsg').textContent=$('msg').textContent});b.removeAttribute('aria-pressed');b.disabled=busy||making;b.ariaLabel=m.ip+' 사용 취소';l.append(b);return l}))}
 let making=false;
@@ -62,7 +67,12 @@ async function setDone(rows,t){making=true;drawUsed();let n=0;
  catch{pnote(`${rows.length}개 중 ${n}개만 바꿨습니다. `+(t?'남은 IP는 PDF 버튼을 다시 눌러 주세요.':'다시 눌러 주세요.'))}
  making=false;draw()}
 let asking=[];
-$('pdf').onclick=()=>{asking=usedRows();if(!asking.length)return;$('askt').textContent=`IP ${asking.length}개를 사용 중으로 바꿔도 괜찮을까요?`;$('ask').showModal()};
+// 꺼낼 IP가 없을 때도 이유를 창으로 알려 준다
+$('pdf').onclick=()=>{asking=ready?usedRows():[];const n=asking.length,old=Object.values(marks).some(m=>m.done);
+ $('askt').textContent=n?`IP ${n}개를 사용 중으로 바꿔도 괜찮을까요?`:ready?'PDF로 꺼낼 IP가 없습니다.':'저장된 목록을 아직 불러오지 못했습니다.';
+ $('askp').textContent=n?'PDF를 꺼낸 뒤 이 IP들은 "내가 사용 처리함" 대신 "사용 중"으로 표시되고, 위 칸에서 빠집니다. 나중에 되돌릴 수 있습니다.'
+  :!ready?'잠시 뒤 다시 누르거나 새로고침해 주세요.':'소속과 층을 고르고 추천받은 IP에서 "사용 처리"를 먼저 눌러 주세요.'+(old?' 전에 꺼낸 목록은 아래 "PDF로 꺼내 사용 중으로 바꾼 IP"에서 다시 꺼낼 수 있습니다.':'');
+ $('yes').hidden=!n;$('no').textContent=n?'아니요':'확인';$('ask').showModal()};
 $('no').onclick=()=>$('ask').close();
 $('yes').onclick=async()=>{$('ask').close();const rows=asking,t=stamp();if(await exportPdf(rows,t))await setDone(rows,t)};
 function draw(){
