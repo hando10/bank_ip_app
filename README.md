@@ -72,6 +72,7 @@
 | `app.js` | 추천과 화면 동작 |
 | `xlsx-read.js` | 엑셀 읽기 |
 | `data.js` | 처음 보이는 가짜 예시 데이터 |
+| `icons/`, `manifest.webmanifest` | 앱 아이콘과 홈 화면 추가 설정 |
 | `examples/` | 예시 설정 파일과 엑셀 |
 
 `.gitignore`가 `config.json`과 `examples/` 밖의 엑셀을 막아 두었습니다. 실제 데이터 파일을 강제로 올리지 마세요.
