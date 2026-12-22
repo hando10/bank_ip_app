@@ -1,4 +1,4 @@
-const APP_VERSION='df06941f';
+const APP_VERSION='52b65b3f';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -58,6 +58,14 @@ async function release(rows){if(busy)return;busy=true;draw();let done=0;
  try{for(const m of rows){await deleteMark(m);done++}say((rows.length>1?done+'개의':label(rows[0]))+' 사용 처리를 취소했습니다. 다시 추천에 나옵니다.')}
  catch{say(`${rows.length}개 중 ${done}개만 취소했습니다. 다시 눌러 주세요.`)}
  busy=false;chosen=null;draw()}
+// 빈 전화번호를 한 쪽에 50개씩 옆으로 늘어놓는다. 보이는 쪽은 telPage, 쪽마다 [첫 번호, 끝 번호]는 telPages
+const PAGE=50;let telPage=0,telPages=[],telOrg=null;
+function drawTels(tels,rec){if(telOrg!==st.org){telOrg=st.org;telPage=0}
+ const ps=[];for(let i=0;i<tels.length;i+=PAGE)ps.push(tels.slice(i,i+PAGE));telPages=ps.map(p=>[p[0],p[p.length-1]]);
+ $('tels').replaceChildren(...ps.map(p=>{const g=document.createElement('div');g.append(...p.map(n=>{const c=btn(n,rec.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));return g}));goTel(telPage)}
+function telNav(){const n=telPages.length,p=telPages[telPage];$('telnav').hidden=!n;$('prev').disabled=!telPage;$('next').disabled=telPage>=n-1;$('range').textContent=p?`${p[0]}~${p[1]}`:'';$('page').textContent=`${telPage+1} / ${n}쪽`;
+ [...$('tels').children].forEach((g,i)=>g.inert=i!==telPage)}
+function goTel(i){telPage=Math.max(0,Math.min(i,telPages.length-1));telNav();const t=$('tels');t.scrollLeft=telPage*t.clientWidth}
 function set(o){Object.assign(st,o);manual=manualTel=chosen=null;save();say('');draw()}
 // 지금 데이터의 대역과 번호 범위에 속한 사용 처리 기록을 소속, 층, 번호 순으로
 function sortRows(rows){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
@@ -126,8 +134,7 @@ function draw(){
   const c=document.createElement('button');c.textContent=i;c.className=k==='ex'?'no':k;c.title=c.ariaLabel=`${nw}.${i} ${NAME[k]}`;
   c.onclick=()=>{const mk=marks[id(nw+'.'+i)];chosen=base==='mine'?rid(mk):null;if(base==='free'){manual=i;say('')}else say([`${nw}.${i}: ${NAME[base]}`,fullTel(mk?.org,mk?.tel),mk?.memo].filter(Boolean).join(', '));draw();if(innerWidth<900||scrollY>300)$('cap').scrollIntoView({block:'start'})};cells.push(c)}
  $('map').replaceChildren(...cells);$('ipbox').hidden=w==='tel';
- $('telbox').hidden=w==='ip';$('th').textContent=`${st.org} 빈 전화번호 ${tels.length}개`;const rt=new Set(items.map(x=>x.tel));
- $('tels').replaceChildren(...(w==='ip'?[]:tels).map(n=>{const c=btn(n,rt.has(String(n)),()=>{manualTel=n;chosen=null;say('');draw();$('cap').scrollIntoView({block:'start'})});c.ariaLabel=fullTel(st.org,n)+' 고르기';return c}));
+ $('telbox').hidden=w==='ip';$('th').textContent=`${st.org} 빈 전화번호 ${tels.length}개`;drawTels(w==='ip'?[]:tels,new Set(items.map(x=>x.tel)));
  $('mt').textContent=`${nw}.x 번호판, 추천 가능한 빈 번호 ${free}개`;
  $('keys').replaceChildren(...['rec','free','used','no','ex','mine','block','low'].filter(k=>seen.has(k)).map(k=>{const s=document.createElement('span'),q=document.createElement('i');q.className='k '+(k==='ex'?'no':k);s.append(q,NAME[k]);return s}));
 }
@@ -136,6 +143,9 @@ $('n').oninput=e=>{if(e.target.value)set({n:count(e.target.value)})};$('n').onch
 $('minus').onclick=()=>set({n:count(+st.n-1)});$('plus').onclick=()=>set({n:count(+st.n+1)});$('mode').onchange=e=>set({mode:e.target.value});
 $('useno').onchange=e=>set({useno:e.target.checked});$('what').onchange=e=>set({what:e.target.value});
 $('undo').onclick=()=>release(undoable());
+$('prev').onclick=()=>goTel(telPage-1);$('next').onclick=()=>goTel(telPage+1);
+$('tels').onscroll=()=>{const t=$('tels'),i=Math.round(t.scrollLeft/t.clientWidth);if(t.clientWidth&&i!==telPage&&telPages[i]){telPage=i;telNav()}};
+new ResizeObserver(()=>goTel(telPage)).observe($('tels'));
 $('back').onclick=()=>{manual=manualTel=null;say('');draw()};
 $('copy').onclick=async()=>{const t=current().map(x=>[x.ip,fullTel(st.org,x.tel)].filter(Boolean).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);say('복사했습니다.')}catch{say('복사가 막혀 있습니다. 번호를 눌러 선택한 뒤 직접 복사해 주세요.')}};
 $('take').onclick=async()=>{const items=current(),d=new Date(),memo=$('memo').value.trim(),org=st.org,floor=String(st.floor);busy=true;chosen=null;recent=[];draw();let done=0,taken=[];
@@ -200,4 +210,9 @@ if(CLOUD){const here=localStore();attach(here);
   e.target.disabled=false;draw()}}
 else(async()=>{const t=setTimeout(off,10000);
  try{const s=window.claude?await window.claude.use?.('db'):localStore();clearTimeout(t);s?attach(s):off()}catch{clearTimeout(t);off()}})();
+// 새 버전이 올라와 있으면 다시 연다. 홈 화면 앱은 닫지 않고 돌아오면 예전 화면이 그대로 남기 때문이다
+const update=async()=>{try{const h=await(await fetch(location.pathname,{cache:'no-store'})).text(),v=/data-v="(\w+)"/.exec(h)?.[1];
+  if(!v||v===APP_VERSION||sessionStorage.getItem('ip-reload')===v||busy||$('memo').value||$('ask').open||$('setbox').open)return;
+  sessionStorage.setItem('ip-reload',v);location.reload()}catch{}};
+if(!window.claude&&!stale){update();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!CLOUD||acct.state==='in'))update()})}
 }
