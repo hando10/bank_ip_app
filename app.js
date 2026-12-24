@@ -1,4 +1,4 @@
-const APP_VERSION='48543742';
+const APP_VERSION='dff48451';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -57,7 +57,7 @@ const undoable=()=>(chosen?[chosen]:recent).map(k=>marks[k]).filter(m=>m&&!m.don
 async function release(rows){if(busy)return;busy=true;draw();let done=0;
  try{for(const m of rows){await deleteMark(m);done++}say((rows.length>1?done+'개의':label(rows[0]))+' 사용 처리를 취소했습니다. 다시 추천에 나옵니다.')}
  catch{say(`${rows.length}개 중 ${done}개만 취소했습니다. 다시 눌러 주세요.`)}
- busy=false;chosen=null;draw()}
+ busy=false;chosen=null;draw();pullMarks()}
 // 빈 전화번호를 한 쪽에 50개씩 옆으로 늘어놓는다. 보이는 쪽은 telPage, 쪽마다 [첫 번호, 끝 번호]는 telPages
 const PAGE=50;let telPage=0,telPages=[],telOrg=null;
 function drawTels(tels,rec){if(telOrg!==st.org){telOrg=st.org;telPage=0}
@@ -94,7 +94,7 @@ async function setDone(rows,t){making=true;drawUsed();let n=0;
  try{for(const m of rows){const ref=db.doc('marks/'+rid(m));if((await ref.get()).exists){const{done,...o}=m;await ref.set(t?{...o,done:t}:o)}n++}
   pnote(t?`PDF를 내보냈습니다. ${n}개는 아래 "지난 PDF 기록"으로 옮겼습니다.`:`${n}개를 사용 처리된 목록으로 되돌렸습니다.`)}
  catch{pnote(`${rows.length}개 중 ${n}개만 옮겼습니다. `+(t?'남은 것은 PDF 버튼을 다시 눌러 주세요.':'다시 눌러 주세요.'))}
- making=false;draw()}
+ making=false;draw();pullMarks()}
 // 확인 창. yes가 없으면 알리기만 한다
 let onYes=null;
 function ask(title,text,yes,f){$('askt').textContent=title;$('askp').textContent=text;onYes=f;$('yes').hidden=!yes;$('yes').textContent=yes||'';$('no').textContent=yes?'아니요':'확인';$('ask').showModal()}
@@ -105,9 +105,9 @@ $('pdf').onclick=async()=>{const rows=ready?usedRows():[],t=stamp();if(rows.leng
  if(!ready)ask('저장된 목록을 아직 불러오지 못했습니다.','잠시 뒤 다시 누르거나 새로고침해 주세요.');
  else ask('PDF로 꺼낼 기록이 없습니다.','소속과 층을 고르고 추천을 받은 뒤 "사용 처리"를 먼저 눌러 주세요.'+(Object.values(marks).some(m=>m.done)?' 전에 꺼낸 목록은 아래 "지난 PDF 기록"에서 다시 꺼낼 수 있습니다.':''))};
 // 로그인한 기기에서 아직 못 불러왔으면 예시 데이터 대신 불러오는 중이라고 알린다
-const waiting=()=>CLOUD&&IpCloud.signed()&&(acct.state==='checking'||acct.state==='error');
+const waiting=()=>CLOUD&&IpCloud.signed()&&(acct.state==='checking'||acct.state==='error'||acct.state==='in'&&!!acct.data&&!ready);
 let opened=false; // 올린 데이터가 없으면 설정 칸을 한 번 펼쳐 준다
-function drawAcct(){document.body.classList.toggle('wait',waiting());$('retry').hidden=!waiting()||acct.state!=='error';const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;(s==='in'?$('setin'):$('top')).append($('acct'));if(s==='in'&&!acct.data&&!opened){opened=true;$('setbox').open=true}
+function drawAcct(){document.body.classList.toggle('wait',waiting());$('retry').hidden=!waiting()||acct.state!=='error';const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;(s==='in'&&!waiting()?$('setin'):$('top')).append($('acct'));if(s==='in'&&!acct.data&&!opened){opened=true;$('setbox').open=true}
  $('who').textContent={checking:'로그인 상태를 확인하는 중입니다.',out:'지금은 가짜 예시 데이터입니다. 로그인하면 함께 쓰는 데이터를 볼 수 있습니다.',in:`${acct.email} 계정으로 로그인했습니다.`,denied:`${acct.email} 계정은 허용되지 않았습니다. 가짜 예시 데이터만 보입니다.`,error:'서버에 연결하지 못했습니다. 인터넷을 확인하고 새로고침해 주세요. 가짜 예시 데이터만 보입니다.'}[s];
  if(waiting())$('who').textContent=s==='error'?'서버에 연결하지 못했습니다. 인터넷을 확인하고 다시 시도해 주세요.':'저장된 내용을 불러오는 중입니다.';
  $('login').hidden=s!=='out';$('pwbox').hidden=!window.FIREBASE_PASSWORD_LOGIN;$('logout').hidden=!inn;if(s!=='out')$('amsg').textContent='';
@@ -159,7 +159,7 @@ async function take(items,org,floor){const d=new Date(),memo=$('memo').value.tri
   if(!await createMark(m)){taken.push(label(m));continue}done++;recent.push(rid(m))}
   $('memo').value='';manual=manualTel=null;say(`${done}개를 사용 중으로 바꿨습니다. 다음 빈 번호를 추천합니다.`+(taken.length?` 다른 기기에서 이미 사용 처리한 번호: ${taken.join(', ')}`:''))}
  catch{say(`저장하지 못했습니다. ${done}개만 사용 중으로 바꿨습니다. 다시 눌러 주세요.`)}
- busy=false;draw()}
+ busy=false;draw();pullMarks()}
 // 파일을 하나씩 골라도 picked에 모아 두었다가 함께 읽는다
 let picked=[],cfgInfo=null,loading=false;
 const isCfg=f=>/\.json$/i.test(f.name),excels=()=>picked.filter(f=>!isCfg(f));
@@ -195,10 +195,11 @@ function localStore(){const K='ip-marks';let cb;const all=()=>JSON.parse(localSt
 const off=()=>{if(!ready)say('저장 기능을 쓸 수 없어 추천만 됩니다. 이미 사용 처리한 IP가 빠지지 않을 수 있습니다.')};
 let attached=null,detach=null;
 // 사용 처리 기록을 읽을 저장소를 바꾼다
+let heard=0,pullMarks=async()=>true; // heard: 실시간으로 기록을 받은 횟수, pullMarks: 함께 쓰는 기록을 직접 받아 오기
 let lost=()=>{}; // 함께 쓰는 저장소의 기록 읽기가 끊겼을 때 할 일
 function attach(store){if(store===attached)return;detach?.();attached=db=store;ready=false;marks={};recent=[];chosen=null;
- const t=setTimeout(off,10000);let live=true;
- const un=store.collection('marks').onSnapshot(q=>{if(!live||!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{if(!live)return;clearTimeout(t);ready=false;off();draw();lost(store)});
+ const t=setTimeout(off,10000);let live=true,synced=false; // synced: 이 연결로 서버의 기록을 한 번이라도 받았는지
+ const un=store.collection('marks').onSnapshot(q=>{if(!live||!synced&&q.metadata?.fromCache||synced&&q.same)return;const first=!ready;synced=ready=true;heard++;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{if(!live)return;clearTimeout(t);ready=false;off();draw();lost(store)});
  detach=()=>{live=false;clearTimeout(t);un?.()}}
 if(CLOUD){const here=localStore();attach(here);
  // 로그인하지 않았거나 허용되지 않은 계정이면 예시 데이터와 이 기기의 기록만 쓴다
@@ -207,9 +208,19 @@ if(CLOUD){const here=localStore();attach(here);
  const watch=()=>{clearTimeout(slow);if(!waiting()){if(acct.state==='in')tries(0);return}
   slow=setTimeout(()=>{if(!waiting())return;const n=tries();if(n<2&&navigator.onLine){tries(n+1);location.reload()}else if(acct.state!=='error'){acct={...acct,state:'error'};draw()}},acct.state==='error'?3000:15000)};
  $('retry').onclick=()=>{tries(0);location.reload()};
- const back=()=>{if(document.hidden||busy||making)return;if(acct.state==='error'&&waiting())return location.reload();if(acct.state!=='out')IpCloud.renew()};
- document.addEventListener('visibilitychange',back);addEventListener('online',back);
- const tell=x=>{const d=x.state==='in'&&x.data?x.data:IP_DATA,had=DATA;acct=x;useData(d);attach(d===IP_DATA?here:IpCloud.store);
+ const back=()=>{if(document.hidden||busy||making)return;if(acct.state==='error'&&waiting())return location.reload();if(acct.state==='out'||Date.now()-came<500)return;came=Date.now();catchUp()};
+ // 화면을 보고 있는 동안에는 받을 때까지 다시 시도한다
+ const LATE='최신 기록을 불러오지 못했습니다. 다시 시도하는 중입니다.';
+ const catchUp=async(n=6,fresh)=>{if(!fresh)IpCloud.renew();const ok=await pullMarks();if(ok){if($('pmsg').textContent===LATE)pnote('');return}
+  if(document.hidden||acct.state!=='in'||db!==IpCloud.store)return;pnote(n>1?LATE:'최신 기록을 불러오지 못했습니다. 인터넷을 확인하고 앱을 다시 열어 주세요.');if(n>1)catchUp(n-1)};
+ let came=0;document.addEventListener('visibilitychange',back);for(const e of['online','focus'])addEventListener(e,back);addEventListener('pageshow',e=>{if(e.persisted)back()});
+ // 소속과 층만 보이고 기록이 빠져 있지 않도록 서버에서 직접 받는다. 그사이 실시간으로 온 것이 있으면 그쪽이 새것이다
+ let turn=0;pullMarks=async(waits=IpCloud.WAITS)=>{const me=++turn;
+  for(const ms of waits){if(acct.state!=='in'||db!==IpCloud.store)return false;const h=heard;
+   try{const m=await IpCloud.loadMarks(ms);if(me!==turn)return true;if(db!==IpCloud.store)return false;if(h===heard){marks=m;if(!ready){ready=true;say('')}draw()}watch();return true}
+   catch{if(me!==turn)return true;await new Promise(f=>setTimeout(f,300))}}
+  return false};
+ const tell=x=>{const d=x.state==='in'&&x.data?x.data:IP_DATA,had=DATA;acct=x;useData(d);const was=db;attach(d===IP_DATA?here:IpCloud.store);if(db!==was&&db===IpCloud.store)catchUp(6,true);
   if(!net()||had.sample!==d.sample)Object.assign(st,{org:null,floor:null});manual=manualTel=null;draw();watch()};
  lost=s=>{if(s===IpCloud.store)tell({...acct,data:null,state:'error'})};
  watch();IpCloud.start(FIREBASE_CONFIG,tell).catch(()=>tell({state:'error'}));
@@ -236,7 +247,7 @@ if(!window.claude&&(navigator.standalone||matchMedia('(display-mode: standalone)
  const show=(px,t)=>{h=px;box.style.height=px+'px';if(t!==undefined)box.textContent=t};
  const reload=async()=>{loading=true;box.classList.add('ease');show(FULL,'불러오는 중입니다.');
   if(!CLOUD||acct.state!=='in')return location.reload();
-  let t='최신 내용입니다.';try{await IpCloud.refresh();update()}catch{t='불러오지 못했습니다. 인터넷을 확인해 주세요.'}
+  let t='최신 내용입니다.';try{await IpCloud.renew();if(!await pullMarks([3000,5000]))throw 0;update()}catch{t='불러오지 못했습니다. 인터넷을 확인해 주세요.'}
   show(FULL,t);setTimeout(()=>{show(0);loading=false},t.length>12?2500:900)};
  document.documentElement.classList.add('app');
  addEventListener('touchstart',e=>{from=scrollY<=0&&e.touches.length===1&&!loading&&!busy&&!making&&!$('ask').open?e.touches[0]:null;box.classList.remove('ease')},{passive:true});
