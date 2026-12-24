@@ -1,4 +1,4 @@
-const APP_VERSION='cbd2a149';
+const APP_VERSION='a4589885';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -72,7 +72,7 @@ function sortRows(rows){const os=Object.keys(FLOORS),num=ip=>+ip.split('.')[3];
  return rows.filter(m=>!m.lock&&(m.ip?BANDS[m.ip.slice(0,m.ip.lastIndexOf('.'))]:TELS[m.org]&&+m.tel>=TELS[m.org].lo&&+m.tel<=TELS[m.org].hi)).sort((a,b)=>os.indexOf(a.org)-os.indexOf(b.org)||a.floor-b.floor||!a.ip-!b.ip||(a.ip?num(a.ip)-num(b.ip):a.tel-b.tel))}
 const noun=rows=>rows.some(m=>m.tel)?rows.some(m=>m.ip)?'IP와 전화번호':'전화번호':'IP';
 const usedRows=()=>sortRows(Object.values(marks).filter(m=>!m.done)); // 아직 PDF로 꺼내지 않은 것
-function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용 처리된 ${noun(rows)} ${rows.length}개`;$('none').hidden=!!rows.length;$('pdf').disabled=making;
+function drawUsed(){drawDone();const rows=usedRows();$('uh').textContent=`사용 처리된 ${noun(rows)} ${rows.length}개`;$('none').hidden=!!rows.length;$('none').textContent=ready?'아직 없습니다. "사용 처리"를 누르면 여기에 모입니다.':'불러오는 중입니다.';$('pdf').disabled=making;
  $('mine').replaceChildren(...rows.map(m=>{const l=document.createElement('li');const w=document.createElement('div'),h=document.createElement('b'),s=document.createElement('small');for(const t of[m.ip,fullTel(m.org,m.tel)])if(t){const x=document.createElement('span');x.textContent=t;h.append(x)}s.textContent=[`${m.org} ${m.floor}층`,m.date,m.memo].filter(Boolean).join(', ');w.append(h,s);l.append(w);
   const b=btn('사용 취소',false,async()=>{await release([m]);$('pmsg').textContent=$('msg').textContent});b.removeAttribute('aria-pressed');b.disabled=busy||making;b.ariaLabel=label(m)+' 사용 취소';l.append(b);return l}))}
 let making=false;
@@ -104,9 +104,12 @@ $('pdf').onclick=async()=>{const rows=ready?usedRows():[],t=stamp();if(rows.leng
  // 꺼낼 것이 없을 때도 이유를 창으로 알려 준다
  if(!ready)ask('저장된 목록을 아직 불러오지 못했습니다.','잠시 뒤 다시 누르거나 새로고침해 주세요.');
  else ask('PDF로 꺼낼 기록이 없습니다.','소속과 층을 고르고 추천을 받은 뒤 "사용 처리"를 먼저 눌러 주세요.'+(Object.values(marks).some(m=>m.done)?' 전에 꺼낸 목록은 아래 "지난 PDF 기록"에서 다시 꺼낼 수 있습니다.':''))};
+// 로그인한 기기에서 아직 못 불러왔으면 예시 데이터 대신 불러오는 중이라고 알린다
+const waiting=()=>CLOUD&&IpCloud.signed()&&(acct.state==='checking'||acct.state==='error');
 let opened=false; // 올린 데이터가 없으면 설정 칸을 한 번 펼쳐 준다
-function drawAcct(){const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;(s==='in'?$('setin'):$('top')).append($('acct'));if(s==='in'&&!acct.data&&!opened){opened=true;$('setbox').open=true}
+function drawAcct(){document.body.classList.toggle('wait',waiting());$('retry').hidden=!waiting()||acct.state!=='error';const s=acct.state,inn=s==='in'||s==='denied'||s==='error'&&!!acct.email;$('acct').hidden=false;(s==='in'?$('setin'):$('top')).append($('acct'));if(s==='in'&&!acct.data&&!opened){opened=true;$('setbox').open=true}
  $('who').textContent={checking:'로그인 상태를 확인하는 중입니다.',out:'지금은 가짜 예시 데이터입니다. 로그인하면 함께 쓰는 데이터를 볼 수 있습니다.',in:`${acct.email} 계정으로 로그인했습니다.`,denied:`${acct.email} 계정은 허용되지 않았습니다. 가짜 예시 데이터만 보입니다.`,error:'서버에 연결하지 못했습니다. 인터넷을 확인하고 새로고침해 주세요. 가짜 예시 데이터만 보입니다.'}[s];
+ if(waiting())$('who').textContent=s==='error'?'서버에 연결하지 못했습니다. 인터넷을 확인하고 다시 시도해 주세요.':'저장된 내용을 불러오는 중입니다.';
  $('login').hidden=s!=='out';$('pwbox').hidden=!window.FIREBASE_PASSWORD_LOGIN;$('logout').hidden=!inn;if(s!=='out')$('amsg').textContent='';
  $('where').textContent='파일은 이 브라우저에서 읽고, 뽑아낸 IP와 전화번호만 함께 쓰는 저장소에 올립니다.';$('push').hidden=!DATA.sample||!localData()}
 function draw(){
@@ -192,15 +195,24 @@ function localStore(){const K='ip-marks';let cb;const all=()=>JSON.parse(localSt
 const off=()=>{if(!ready)say('저장 기능을 쓸 수 없어 추천만 됩니다. 이미 사용 처리한 IP가 빠지지 않을 수 있습니다.')};
 let attached=null,detach=null;
 // 사용 처리 기록을 읽을 저장소를 바꾼다
+let lost=()=>{}; // 함께 쓰는 저장소의 기록 읽기가 끊겼을 때 할 일
 function attach(store){if(store===attached)return;detach?.();attached=db=store;ready=false;marks={};recent=[];chosen=null;
  const t=setTimeout(off,10000);let live=true;
- const un=store.collection('marks').onSnapshot(q=>{if(!live||!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{if(!live)return;clearTimeout(t);ready=false;off();draw()});
+ const un=store.collection('marks').onSnapshot(q=>{if(!live||!ready&&q.metadata?.fromCache)return;const first=!ready;ready=true;clearTimeout(t);marks={};for(const d of q.docs)marks[d.id]=d.data();if(first)say('');draw()},()=>{if(!live)return;clearTimeout(t);ready=false;off();draw();lost(store)});
  detach=()=>{live=false;clearTimeout(t);un?.()}}
 if(CLOUD){const here=localStore();attach(here);
  // 로그인하지 않았거나 허용되지 않은 계정이면 예시 데이터와 이 기기의 기록만 쓴다
+ // 15초 안에 못 불러오면 두 번까지 저절로 다시 열고, 그래도 안 되면 다시 시도 버튼을 보여 준다
+ let slow;const tries=n=>{try{if(n===undefined)return+sessionStorage.getItem('ip-tries')||0;sessionStorage.setItem('ip-tries',n)}catch{return 2}};
+ const watch=()=>{clearTimeout(slow);if(!waiting()){if(acct.state==='in')tries(0);return}
+  slow=setTimeout(()=>{if(!waiting())return;const n=tries();if(n<2&&navigator.onLine){tries(n+1);location.reload()}else if(acct.state!=='error'){acct={...acct,state:'error'};draw()}},acct.state==='error'?3000:15000)};
+ $('retry').onclick=()=>{tries(0);location.reload()};
+ const back=()=>{if(document.hidden||busy||making)return;if(acct.state==='error'&&waiting())return location.reload();if(acct.state!=='out')IpCloud.renew()};
+ document.addEventListener('visibilitychange',back);addEventListener('online',back);
  const tell=x=>{const d=x.state==='in'&&x.data?x.data:IP_DATA,had=DATA;acct=x;useData(d);attach(d===IP_DATA?here:IpCloud.store);
-  if(!net()||had.sample!==d.sample)Object.assign(st,{org:null,floor:null});manual=manualTel=null;draw()};
- IpCloud.start(FIREBASE_CONFIG,tell).catch(()=>tell({state:'error'}));
+  if(!net()||had.sample!==d.sample)Object.assign(st,{org:null,floor:null});manual=manualTel=null;draw();watch()};
+ lost=s=>{if(s===IpCloud.store)tell({...acct,data:null,state:'error'})};
+ watch();IpCloud.start(FIREBASE_CONFIG,tell).catch(()=>tell({state:'error'}));
  const run=async(b,f)=>{b.disabled=true;$('amsg').textContent='로그인하는 중입니다.';$('amsg').textContent=await f();b.disabled=false};
  $('google').onclick=e=>run(e.target,IpCloud.google);
  $('plogin').onsubmit=async e=>{e.preventDefault();await run($('pgo'),()=>IpCloud.password($('email').value.trim(),$('pw').value));$('pw').value=''};

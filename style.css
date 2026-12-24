@@ -40,3 +40,4 @@ button{cursor:pointer;font-weight:600}button[aria-pressed=true]{background:var(-
 dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 32px))}dialog::backdrop{background:#0009}dialog h2{font-size:20px;line-height:1.35;margin-bottom:8px}dialog p{margin-bottom:18px;white-space:pre-line;font-variant-numeric:tabular-nums}#yes{background:var(--hot);border-color:var(--hot);color:#1a0b05}
 @media(min-width:700px){#tels>div{grid-template-columns:repeat(10,minmax(0,1fr))}main{padding-top:32px}h1{font-size:30px;margin-bottom:20px}.card{padding:22px}#ip span{font-size:40px}#floors{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.wait .pick,.wait #out,.wait .done,.wait .more,.wait #telnote{display:none}
