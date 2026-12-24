@@ -41,3 +41,4 @@ dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding
 @media(min-width:700px){#tels>div{grid-template-columns:repeat(10,minmax(0,1fr))}main{padding-top:32px}h1{font-size:30px;margin-bottom:20px}.card{padding:22px}#ip span{font-size:40px}#floors{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .wait .pick,.wait #out,.wait .done,.wait .more,.wait #telnote{display:none}
+.app{overscroll-behavior-y:contain}#pull{height:0;overflow:hidden;display:grid;place-items:center;font-size:15px;color:var(--mute)}#pull.ease{transition:height .2s}

@@ -38,7 +38,9 @@ async function locked(){const base=cfg.emulator?'http://127.0.0.1:8085':'https:/
 // 앱이 뒤에 있는 동안 끊긴 연결은 저절로 알아채지 못하므로, 돌아오면 새로 연결해 최신 기록을 받는다
 let renewing=false;
 async function renew(){if(!fs||renewing)return;renewing=true;try{await F.disableNetwork(fs)}catch{}try{await F.enableNetwork(fs)}catch{}renewing=false}
+// 새로 연결한 뒤 서버에서 기록을 한 번 읽어 최신인지 확인한다. 8초 안에 못 읽으면 실패로 본다
+async function refresh(){await renew();await Promise.race([F.getDocsFromServer(F.collection(fs,'marks')),new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),8000))])}
 async function saveData(d){let ok=false;try{ok=await locked()}catch{throw Error('보안 규칙을 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.')}
  if(!ok)throw Error('Firestore 보안 규칙이 열려 있어 올리지 않았습니다. firestore.rules를 콘솔에 먼저 게시해 주세요.');
  await store.doc('app/data').set({note:d.note||'',groups:d.groups,bands:d.bands,phones:d.phones||{},savedAt:F.serverTimestamp()})}
-return{start,google,password,logout,saveData,store,signed,renew}})();
+return{start,google,password,logout,saveData,store,signed,renew,refresh}})();

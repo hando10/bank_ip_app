@@ -1,4 +1,4 @@
-const APP_VERSION='a4589885';
+const APP_VERSION='48543742';
 // 브라우저가 예전 index.html을 갖고 있으면 새로 받아 한 번만 다시 연다
 const stale=!window.claude&&document.documentElement.dataset.v!==APP_VERSION;
 if(stale){let again=false;try{again=sessionStorage.getItem('ip-reload')!==APP_VERSION;sessionStorage.setItem('ip-reload',APP_VERSION)}catch{}
@@ -230,4 +230,20 @@ const update=async()=>{try{const h=await(await fetch(location.pathname,{cache:'n
   if(!v||v===APP_VERSION||sessionStorage.getItem('ip-reload')===v||busy||$('memo').value||$('ask').open||$('setbox').open)return;
   sessionStorage.setItem('ip-reload',v);location.reload()}catch{}};
 if(!window.claude&&!stale){update();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!CLOUD||acct.state==='in'))update()})}
+// 당겨서 새로고침. 홈 화면 앱에서만 쓴다. 브라우저 탭에는 원래 있는 기능이라 겹치지 않게 한다
+if(!window.claude&&(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){
+ const box=$('pull'),FULL=60;let from=null,h=0,loading=false;
+ const show=(px,t)=>{h=px;box.style.height=px+'px';if(t!==undefined)box.textContent=t};
+ const reload=async()=>{loading=true;box.classList.add('ease');show(FULL,'불러오는 중입니다.');
+  if(!CLOUD||acct.state!=='in')return location.reload();
+  let t='최신 내용입니다.';try{await IpCloud.refresh();update()}catch{t='불러오지 못했습니다. 인터넷을 확인해 주세요.'}
+  show(FULL,t);setTimeout(()=>{show(0);loading=false},t.length>12?2500:900)};
+ document.documentElement.classList.add('app');
+ addEventListener('touchstart',e=>{from=scrollY<=0&&e.touches.length===1&&!loading&&!busy&&!making&&!$('ask').open?e.touches[0]:null;box.classList.remove('ease')},{passive:true});
+ addEventListener('touchmove',e=>{if(!from)return;const p=e.touches[0],x=p.clientX-from.clientX,y=p.clientY-from.clientY;
+  // 처음 움직인 방향이 위나 옆이면 보통 스크롤이다
+  if(!h&&(y<=0||Math.abs(x)>y)||e.touches.length>1){from=null;box.classList.add('ease');show(0);return}
+  if(e.cancelable)e.preventDefault();const d=Math.min(90,Math.max(1,y*.5));show(d,d>=FULL?'놓으면 새로고침':'당겨서 새로고침')},{passive:false});
+ const end=go=>{if(!from)return;from=null;box.classList.add('ease');if(go&&h>=FULL)reload();else show(0)};
+ addEventListener('touchend',()=>end(true));addEventListener('touchcancel',()=>end(false))}
 }
